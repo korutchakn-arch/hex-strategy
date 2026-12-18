@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="UnitDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/defs/unit_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = "test_skeleton"
+display_name = "Скелет"
+max_hp = 22
+attack = 5
+defense = 2
+initiative = 12
+speed = 4

@@ -1,0 +1,140 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/main_menu/main_menu.gd" id="1_menu"]
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.07, 0.08, 0.11, 1)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Layout" type="VBoxContainer" parent="Center"]
+layout_mode = 2
+theme_override_constants/separation = 48
+
+[node name="Title" type="Label" parent="Center/Layout"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.71, 0.35, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.6)
+theme_override_constants/shadow_offset_x = 3
+theme_override_constants/shadow_offset_y = 3
+theme_override_font_sizes/font_size = 64
+text = "HEX STRATEGY"
+horizontal_alignment = 1
+
+[node name="MainButtons" type="VBoxContainer" parent="Center/Layout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 14
+
+[node name="StartButton" type="Button" parent="Center/Layout/MainButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Начать / Тест боя"
+
+[node name="ContinueButton" type="Button" parent="Center/Layout/MainButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+text = "Продолжить"
+
+[node name="SettingsButton" type="Button" parent="Center/Layout/MainButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Настройки"
+
+[node name="QuitButton" type="Button" parent="Center/Layout/MainButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Выход"
+
+[node name="SettingsPanel" type="PanelContainer" parent="Center/Layout"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(460, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+
+[node name="Rows" type="VBoxContainer" parent="Center/Layout/SettingsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Header" type="Label" parent="Center/Layout/SettingsPanel/Rows"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "Настройки"
+horizontal_alignment = 1
+
+[node name="FullscreenCheck" type="CheckButton" parent="Center/Layout/SettingsPanel/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Полноэкранный режим"
+
+[node name="VolumeRow" type="HBoxContainer" parent="Center/Layout/SettingsPanel/Rows"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="VolumeLabel" type="Label" parent="Center/Layout/SettingsPanel/Rows/VolumeRow"]
+layout_mode = 2
+text = "Громкость"
+
+[node name="VolumeSlider" type="HSlider" parent="Center/Layout/SettingsPanel/Rows/VolumeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+step = 1.0
+value = 80.0
+
+[node name="VolumeValue" type="Label" parent="Center/Layout/SettingsPanel/Rows/VolumeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+text = "80%"
+horizontal_alignment = 2
+
+[node name="BackButton" type="Button" parent="Center/Layout/SettingsPanel/Rows"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Назад"
+
+[node name="VersionLabel" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -120.0
+offset_top = -40.0
+offset_right = -16.0
+offset_bottom = -12.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_colors/font_color = Color(0.5, 0.5, 0.55, 1)
+theme_override_font_sizes/font_size = 16
+text = "v0.1"
+horizontal_alignment = 2

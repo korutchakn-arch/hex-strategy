@@ -1,0 +1,89 @@
+extends Node
+## Синглтон Game: менеджер переходов между сценами и контейнер состояния.
+## Хранит состояние мира и текущего боя (слой 2), но сам правил не содержит:
+## бой создаётся правилами (BattleSetup), а сцены только читают состояние.
+
+signal scene_changed(scene_path: String)
+signal world_started
+signal battle_started(battle: Battle)
+signal battle_finished(result: Dictionary)
+
+const MAIN_MENU_SCENE := "res://scenes/main_menu/main_menu.tscn"
+const WORLD_MAP_SCENE := "res://scenes/world_map/world_map.tscn"
+const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
+const SAVE_PATH := "user://savegame.save"
+
+## Seed текущей партии: от него строится карта и всё случайное в мире.
+var world_seed: int = 0
+## Состояние мира. Пока null: WorldMap, Squad, Castle появятся позже.
+var world_state = null
+## Текущий бой или null, если боя нет.
+var current_battle: Battle = null
+## Куда вернуться после боя.
+var _return_scene: String = MAIN_MENU_SCENE
+
+
+## Единая точка смены сцены, чтобы переходы было легко отследить.
+func goto_scene(scene_path: String) -> void:
+	var err := get_tree().change_scene_to_file(scene_path)
+	if err != OK:
+		push_error("Не удалось открыть сцену %s (код %d)" % [scene_path, err])
+		return
+	scene_changed.emit(scene_path)
+
+
+func go_to_main_menu() -> void:
+	current_battle = null
+	goto_scene(MAIN_MENU_SCENE)
+
+
+# --- Карта мира -------------------------------------------------------------
+
+func start_new_game(seed_value: int = -1) -> void:
+	world_seed = seed_value if seed_value >= 0 else randi()
+	world_state = null  # TODO: WorldMapGenerator.generate(world_seed)
+	world_started.emit()
+	goto_scene(WORLD_MAP_SCENE)
+
+
+# --- Бой ----------------------------------------------------------------------
+
+## Временный вход из меню: тестовый бой без лобби и карты мира.
+func start_test_battle(seed_value: int = -1) -> void:
+	var battle_seed := seed_value if seed_value >= 0 else randi()
+	start_battle(BattleSetup.create_test_battle(battle_seed), MAIN_MENU_SCENE)
+
+
+## Общий вход в бой: состояние боя уже создано правилами.
+func start_battle(battle: Battle, return_scene: String) -> void:
+	current_battle = battle
+	_return_scene = return_scene
+	battle_started.emit(battle)
+	goto_scene(BATTLE_SCENE)
+
+
+## Конец боя. Позже result (потери, опыт, трофеи) будет применяться к world_state.
+func finish_battle(result: Dictionary = {}) -> void:
+	current_battle = null
+	battle_finished.emit(result)
+	goto_scene(_return_scene)
+
+
+## Выход из боя без результата (кнопка или Esc).
+func leave_battle() -> void:
+	finish_battle({"aborted": true})
+
+
+# --- Сохранения ---------------------------------------------------------------
+
+func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+
+func continue_game() -> void:
+	# TODO: загрузить world_state из SAVE_PATH, когда появится сериализация.
+	push_warning("Загрузка сохранений ещё не реализована")
+
+
+func quit_game() -> void:
+	get_tree().quit()

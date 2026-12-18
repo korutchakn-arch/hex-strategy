@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="UnitDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/defs/unit_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = "test_swordsman"
+display_name = "Мечник"
+max_hp = 30
+attack = 6
+defense = 4
+initiative = 10
+speed = 3
