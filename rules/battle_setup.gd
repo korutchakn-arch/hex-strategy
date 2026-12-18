@@ -25,7 +25,7 @@ static func create_test_battle(battle_seed: int) -> Battle:
 
 	battle.groups.append(player)
 	battle.groups.append(enemy)
-	BattleRules.start_battle(battle)
+	TurnOrder.start(battle)
 	return battle
 
 
