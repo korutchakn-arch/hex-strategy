@@ -6,6 +6,9 @@ extends Resource
 ## display_name — это класс бойца («Мечник»), а не его имя. Класс не привязан
 ## к оружию: мечник может взять лук или булаву (см. README, «Классы и экипировка»).
 
+## Как боец атакует. Бойцы ближнего боя создают зону контроля вокруг себя.
+enum AttackKind { MELEE, RANGED }
+
 @export var id: String = ""
 @export var display_name: String = ""
 @export var max_hp: int = 10
@@ -22,3 +25,13 @@ extends Resource
 ## С чем боец выходит в бой. Сейчас набор фиксированный для класса;
 ## позже экипировку будет выбирать игрок. По одному предмету на слот.
 @export var starting_equipment: Array[ItemDef] = []
+## Тип атаки. MELEE создаёт зону контроля на соседних гексах.
+@export var attack_kind: AttackKind = AttackKind.MELEE
+## Сколько атак по возможности боец может провести за раунд.
+@export var opportunity_attacks: int = 1
+
+
+## Создаёт ли боец зону контроля (ЗК): соседние гексы. Враг, который уходит
+## из ЗК, получает атаку по возможности.
+func exerts_zone_of_control() -> bool:
+	return attack_kind == AttackKind.MELEE

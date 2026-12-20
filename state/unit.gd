@@ -10,6 +10,8 @@ var hp: int
 var coord: Vector2i
 ## Что надето на бойца. Из этого собирается внешний вид пешки.
 var equipment := Equipment.new()
+## Сколько атак по возможности осталось в этом раунде (сбрасывается в начале раунда).
+var opportunity_attacks_left: int = 0
 
 
 func _init(unit_def: UnitDef, at: Vector2i = Vector2i.ZERO, unit_id: int = -1) -> void:
@@ -17,6 +19,7 @@ func _init(unit_def: UnitDef, at: Vector2i = Vector2i.ZERO, unit_id: int = -1) -
 	def = unit_def
 	hp = unit_def.max_hp
 	coord = at
+	opportunity_attacks_left = unit_def.opportunity_attacks
 	for item in unit_def.starting_equipment:
 		equipment.equip(item)
 

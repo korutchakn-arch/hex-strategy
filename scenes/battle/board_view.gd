@@ -41,6 +41,7 @@ const REACH_TINT := Color(0.55, 0.75, 0.95, 0.24)
 const ATTACK_TINT := Color(1.0, 0.3, 0.3, 0.35)
 const ACTIVE_TINT := Color(1.0, 0.85, 0.3, 0.3)
 const PATH_COLOR := Color(1.0, 0.93, 0.6, 0.9)
+const ZONE_COLOR := Color(0.95, 0.38, 0.25, 0.95)
 ## Туман: неразведанная клетка и разведанная, но не видимая сейчас.
 const FOG_UNKNOWN := Color(0.03, 0.035, 0.03, 0.86)
 const FOG_REMEMBERED := Color(0.03, 0.04, 0.035, 0.55)
@@ -57,6 +58,8 @@ var _active: Unit = null
 var _reachable: Dictionary = {}
 var _attackable_ids: Dictionary = {}
 var _path: Array[Vector2i] = []
+## Клетки вражеской зоны контроля (Vector2i -> true): уход отсюда провоцирует удар.
+var _zone: Dictionary = {}
 
 var _pawns := {}  # Unit -> Pawn
 var _tall_objects: Array[TerrainObjectView] = []
@@ -149,6 +152,12 @@ func set_highlights(active: Unit, reachable: Dictionary, attackable_ids: Diction
 		pawn.targeted = _attackable_ids.has(unit.id)
 		pawn.queue_redraw()  # полоска здоровья могла измениться
 	refresh_fog()
+
+
+## Клетки вражеской зоны контроля для активного бойца игрока.
+func set_zone(zone: Dictionary) -> void:
+	_zone = zone
+	queue_redraw()
 
 
 # --- Анимации -------------------------------------------------------------------
@@ -435,6 +444,15 @@ func _draw() -> void:
 		var border := face.duplicate()
 		border.append(border[0])
 		draw_polyline(border, GRID_LINE, 1.2, true)
+
+		# Вражеская зона контроля: красный пунктир внутри верхней грани клетки.
+		if _zone.has(cell) and unit_here == null:
+			var inner := top.duplicate()
+			for i in inner.size():
+				inner[i] = center + inner[i] * 0.78
+			var zone_col := ZONE_COLOR if _reachable.has(cell) else ZONE_COLOR * Color(1, 1, 1, 0.55)
+			for i in inner.size():
+				draw_dashed_line(inner[i], inner[(i + 1) % inner.size()], zone_col, 1.6, 4.0, true)
 
 		match _fog_state(cell):
 			0:

@@ -26,6 +26,8 @@ var _is_player_turn := false
 var _ai_running := false
 var _reachable: Dictionary = {}
 var _attackable_ids: Dictionary = {}
+## Вражеская зона контроля для активного бойца игрока (видимые враги).
+var _enemy_zone: Dictionary = {}
 ## Пока проигрывается анимация команды, клики не принимаются.
 var _animating := false
 
@@ -145,11 +147,6 @@ func _apply_player_command(cmd: BattleCommand) -> bool:
 ## (прыжки по клеткам, выпад, падение), записать в журнал и обновить подсветку.
 func _run_command(cmd: BattleCommand) -> Dictionary:
 	var actor := battle.active_unit()
-	# Путь считаем до применения команды: после неё боец уже стоит на месте.
-	var steps: Array[Vector2i] = []
-	if cmd is MoveCommand and actor != null:
-		steps = Hex.path(actor.coord, (cmd as MoveCommand).target, battle.cells,
-			BattleRules.blocked_cells(battle, actor))
 	var res := BattleRules.execute(battle, cmd)
 	if not res.get("ok", false):
 		return res
@@ -157,9 +154,10 @@ func _run_command(cmd: BattleCommand) -> Dictionary:
 	_animating = true
 	_record_log(res)
 	board.set_highlights(null, {}, {})
+	board.set_zone({})
 	match str(res.get("type", "")):
 		"move":
-			await board.animate_move(actor, steps)
+			await _animate_move_with_strikes(actor, res)
 		"attack":
 			var target := battle.unit_by_id(int(res.get("target_id", -1)))
 			await board.animate_attack(actor, target, bool(res.get("killed", false)))
@@ -168,6 +166,24 @@ func _run_command(cmd: BattleCommand) -> Dictionary:
 		board.sync()
 		_refresh_turn_state()
 	return res
+
+
+## Прыжки по пройденным клеткам; атаки по возможности проигрываются в тот
+## момент, когда боец покидает зону контроля врага.
+func _animate_move_with_strikes(actor: Unit, res: Dictionary) -> void:
+	var walked: Array[Vector2i] = []
+	walked.assign(res.get("path", []))
+	var shown := 0
+	for strike: Dictionary in res.get("opportunity_attacks", []):
+		var upto := int(strike["after_steps"])
+		if upto > shown:
+			await board.animate_move(actor, walked.slice(shown, upto))
+			shown = upto
+		var hitter := battle.unit_by_id(int(strike["attacker_id"]))
+		if hitter != null:
+			await board.animate_attack(hitter, actor, bool(strike["killed"]))
+	if shown < walked.size():
+		await board.animate_move(actor, walked.slice(shown))
 
 
 func _maybe_start_ai() -> void:
@@ -213,12 +229,15 @@ func _refresh_turn_state() -> void:
 	_is_player_turn = false
 	_reachable.clear()
 	_attackable_ids.clear()
+	_enemy_zone.clear()
 
 	if not finished and _active_unit != null:
 		var group := battle.group_of(_active_unit)
 		_is_player_turn = group != null and group.controller == UnitGroup.Controller.PLAYER
 		if _is_player_turn and not _ai_running:
 			_reachable = BattleRules.reachable_cells(battle, _active_unit)
+			_enemy_zone = BattleRules.enemy_zone_of_control(battle, _active_unit,
+				-1 if board.reveal_all else BattleSetup.SIDE_PLAYER)
 			for target in BattleRules.attackable_targets(battle, _active_unit):
 				_attackable_ids[target.id] = true
 
@@ -236,9 +255,9 @@ func _update_board() -> void:
 		return
 	var steps: Array[Vector2i] = []
 	if _is_player_turn and _active_unit != null and _reachable.has(hovered):
-		steps = Hex.path(_active_unit.coord, hovered, battle.cells,
-			BattleRules.blocked_cells(battle, _active_unit))
+		steps = BattleRules.move_path(battle, _active_unit, hovered)
 	board.set_highlights(_active_unit, _reachable, _attackable_ids, steps)
+	board.set_zone(_enemy_zone)
 
 
 func _update_info_label(finished: bool) -> void:
@@ -268,13 +287,23 @@ func _update_hover_label() -> void:
 		var text := "%s  ОЗ %d/%d  атака %d  защита %d  инициатива %d  скорость %d" % [
 			unit.def.display_name, unit.hp, unit.def.max_hp, unit.def.attack,
 			unit.def.defense, unit.def.initiative, unit.def.speed]
+		if unit.def.exerts_zone_of_control():
+			text += "  ·  зона контроля, атак по возможности: %d/%d" % [
+				unit.opportunity_attacks_left, unit.def.opportunity_attacks]
 		if _is_player_turn and _active_unit != null and _attackable_ids.has(unit.id):
 			var dmg := BattleRules.preview_damage_range(_active_unit, unit)
 			text += "  ·  ЛКМ: атака (%d–%d урона)" % [dmg.x, dmg.y]
 		hover_label.text = text
 	elif _is_player_turn and _reachable.has(hovered):
+		var route := BattleRules.move_path(battle, _active_unit, hovered)
 		hover_label.text = "%s · шагов: %d · ЛКМ: переместиться" % [
-			_cell_text(hovered), int(_reachable[hovered])]
+			_cell_text(hovered), route.size()]
+		var names: PackedStringArray = []
+		for h in BattleRules.preview_opportunity_attackers(battle, _active_unit, route):
+			if board.reveal_all or Vision.is_unit_visible_to(battle, BattleSetup.SIDE_PLAYER, h):
+				names.append(h.def.display_name)
+		if not names.is_empty():
+			hover_label.text += " · выход из зоны контроля, ударит: %s" % ", ".join(names)
 	elif battle.has_cell(hovered):
 		hover_label.text = _cell_text(hovered)
 	else:
@@ -301,6 +330,11 @@ func _record_log(res: Dictionary) -> void:
 				log_label.text = "В тумане кто-то движется..."
 			else:
 				log_label.text = "%s перемещается на (%d, %d)" % [actor_name, to.x, to.y]
+			for strike: Dictionary in res.get("opportunity_attacks", []):
+				var hitter := battle.unit_by_id(int(strike["attacker_id"]))
+				var hitter_name := hitter.def.display_name if hitter != null else "Враг"
+				log_label.text += " · %s бьёт по возможности: −%d ОЗ%s" % [
+					hitter_name, int(strike["damage"]), " (повержен!)" if strike["killed"] else ""]
 		"attack":
 			var target := battle.unit_by_id(int(res.get("target_id", -1)))
 			var target_name := target.def.display_name if target != null else "цель"
