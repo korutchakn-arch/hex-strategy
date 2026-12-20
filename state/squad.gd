@@ -21,8 +21,9 @@ var facing: Vector2 = Vector2(1, 1).normalized()
 var vision_range: float = 360.0
 var vision_angle_deg: float = 100.0
 var vision_near: float = 80.0
-## Базовая скорость в единицах карты за секунду (по местности со стоимостью 1).
-var speed: float = 140.0
+## Базовая скорость в единицах карты за игровой час (по местности со
+## стоимостью 1). За сутки по равнине отряд проходит speed * 24 единиц.
+var speed: float = 45.0
 
 
 func _init(squad_id: int, squad_owner: int, region: MapRegion) -> void:

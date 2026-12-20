@@ -1,12 +1,19 @@
 extends Node2D
-## Слой 4, отображение. Сцена карты мира в изометрии. Время идёт в реальном
-## времени: каждый кадр правила двигают отряд (MovementRules) и пересчитывают
-## обзор (VisionRules), а сцена только показывает результат.
+## Слой 4, отображение. Сцена карты мира в изометрии. Пока отряд идёт,
+## каждый кадр игровые часы продвигаются (ClockRules): правила двигают отряд
+## (MovementRules) и пересчитывают обзор (VisionRules), а сцена только
+## показывает результат. Стоит отряд — время стоит.
 ## ЛКМ: идти сюда. ПКМ или СКМ: двигать карту. Пробел: к отряду.
 
 const PLAYER := 0
 const FOG_UPDATE_INTERVAL := 0.1
 const SquadView := preload("res://scenes/world_map/squad_view.gd")
+const ClockPanel := preload("res://scenes/world_map/clock_panel.gd")
+## Сколько игровых минут проходит за секунду на экране при скорости ×1.
+## Сутки хода на ×1 длятся 12 секунд.
+const GAME_MINUTES_PER_SECOND := 120.0
+const ROUTE_TODAY_COLOR := Color(0.85, 0.75, 0.45, 0.8)
+const ROUTE_LATER_COLOR := Color(0.75, 0.3, 0.22, 0.55)
 
 @onready var ground: Node2D = $Ground
 @onready var hover_fill: Polygon2D = $Ground/HoverFill
@@ -26,6 +33,16 @@ var map: WorldMap
 var _hovered: MapRegion = null
 var _squad_views: Array = []
 var _fog_timer := 0.0
+var _clock_panel: ClockPanel
+## Маршрут под курсором: путь, время до каждой точки и ключ, по которому
+## понятно, что его пора пересчитать (регион цели и регион отряда).
+var _preview_route: Dictionary = {}
+var _preview_key := Vector2i(-1, -1)
+var _preview_today: Line2D
+var _preview_later: Line2D
+var _path_later: Line2D
+var _banner: Label
+var _game_over: PanelContainer
 
 
 func _ready() -> void:
@@ -34,12 +51,15 @@ func _ready() -> void:
 	zones_check.toggled.connect(ground.set_show_zones)
 	fog_check.toggled.connect(func(on: bool) -> void: fog.visible = on)
 	menu_button.pressed.connect(Game.go_to_main_menu)
+	_build_clock_ui()
 	# Запуск сцены напрямую (F6) без главного меню: карта создаётся тут.
 	_show_map(Game.world_map if Game.world_map else Game.new_world())
 
 
 func _show_map(new_map: WorldMap) -> void:
 	map = new_map
+	if Game.clock == null:
+		Game.clock = GameClock.new(map.start_regions.size(), Game.MATCH_DAYS)
 	ground.set_map(map)
 	things.set_map(map)
 	var noise: Texture2D = (ground.get_node("Terrain").material as ShaderMaterial).get_shader_parameter("detail_noise")
@@ -54,6 +74,10 @@ func _show_map(new_map: WorldMap) -> void:
 		view.sync()
 		_squad_views.append(view)
 	seed_edit.text = str(map.seed_value)
+	_preview_route = {}
+	_preview_key = Vector2i(-1, -1)
+	if _game_over:
+		_game_over.visible = Game.clock.finished
 	var corners := [Vector2.ZERO, Vector2(map.size.x, 0), map.size, Vector2(0, map.size.y)]
 	var bounds := Rect2(Iso.to_screen(corners[0]), Vector2.ZERO)
 	for c: Vector2 in corners:
@@ -63,7 +87,7 @@ func _show_map(new_map: WorldMap) -> void:
 	_focus_squad()
 	_set_hovered(null)
 	_update_fog(true)
-	info_label.text = "Seed %d · регионов %d · объектов %d\nЛКМ: идти · ПКМ: двигать карту · колесо: масштаб · пробел: к отряду. Стоя на месте, отряд смотрит на курсор." % [
+	info_label.text = "Seed %d · регионов %d · объектов %d\nЛКМ: идти · ПКМ: двигать карту · колесо: масштаб · пробел: к отряду. Часы идут, только пока отряд в пути." % [
 		map.seed_value, map.regions.size(), map.objects.size()]
 
 
@@ -89,11 +113,15 @@ func _on_seed_submitted(text: String) -> void:
 func _process(delta: float) -> void:
 	if map == null:
 		return
+	var clock := Game.clock
+	_skip_other_players()
 	var squad := _player_squad()
 	if squad and not squad.is_moving():
 		VisionRules.look_at(squad, _mouse_map_pos())
-	for s in map.squads:
-		MovementRules.advance(map, s, delta)
+	if squad and squad.is_moving() and clock.active_player == PLAYER and not clock.finished:
+		ClockRules.advance_world(map, clock, delta * GAME_MINUTES_PER_SECOND * Settings.game_speed)
+		if clock.is_turn_over():
+			_end_turn()
 	_fog_timer -= delta
 	if _fog_timer <= 0.0:
 		_fog_timer = FOG_UPDATE_INTERVAL
@@ -105,6 +133,192 @@ func _process(delta: float) -> void:
 	if squad:
 		fog.update_view(squad)
 		_update_path_line(squad)
+		_update_preview(squad)
+
+
+# --- Игровые часы ---------------------------------------------------------------
+
+func _build_clock_ui() -> void:
+	var ui := $UI
+	_clock_panel = ClockPanel.new()
+	ui.add_child(_clock_panel)
+	_clock_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_clock_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_clock_panel.offset_left = -12 - 330
+	_clock_panel.offset_right = -12
+	# Панель висит под верхней полосой, какой бы высоты та ни была.
+	var top_bar: Control = $UI/TopBar
+	var place := func() -> void: _clock_panel.offset_top = top_bar.size.y + 8.0
+	top_bar.resized.connect(place)
+	place.call()
+	_clock_panel.end_turn_requested.connect(_end_turn)
+	_clock_panel.speed_selected.connect(func(s: int) -> void:
+		Settings.set_game_speed(s)
+		_clock_panel.set_speed(Settings.game_speed))
+
+	_banner = Label.new()
+	_banner.add_theme_font_size_override("font_size", 44)
+	_banner.add_theme_color_override("font_color", Color(0.95, 0.82, 0.45))
+	_banner.add_theme_color_override("font_outline_color", Color(0.03, 0.03, 0.05))
+	_banner.add_theme_constant_override("outline_size", 10)
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_banner.offset_top = 120
+	_banner.offset_left = -300
+	_banner.offset_right = 300
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.modulate.a = 0.0
+	ui.add_child(_banner)
+
+	_game_over = _make_game_over_panel()
+	ui.add_child(_game_over)
+	_game_over.visible = false
+
+	# Линии маршрута: часть, на которую хватит сегодняшних часов, и остаток.
+	_path_later = _make_route_line(path_line.width, ROUTE_LATER_COLOR)
+	_preview_today = _make_route_line(3.0, Color(1.0, 0.93, 0.7, 0.55))
+	_preview_later = _make_route_line(3.0, Color(0.9, 0.4, 0.3, 0.45))
+	path_line.default_color = ROUTE_TODAY_COLOR
+
+
+func _make_route_line(width: float, color: Color) -> Line2D:
+	var line := Line2D.new()
+	line.width = width
+	line.default_color = color
+	line.joint_mode = Line2D.LINE_JOINT_ROUND
+	line.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	line.end_cap_mode = Line2D.LINE_CAP_ROUND
+	line.visible = false
+	ground.add_child(line)
+	return line
+
+
+func _make_game_over_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 16)
+	panel.add_child(col)
+	var title := Label.new()
+	title.text = "Партия окончена"
+	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_color_override("font_color", Color(0.95, 0.82, 0.45))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+	var text := Label.new()
+	text.text = "Прошли все %d суток.\nПодсчёт очков появится позже." % Game.MATCH_DAYS
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(text)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	col.add_child(row)
+	var again := Button.new()
+	again.text = "Новая партия"
+	again.pressed.connect(func() -> void: _show_map(Game.new_world()))
+	row.add_child(again)
+	var to_menu := Button.new()
+	to_menu.text = "В меню"
+	to_menu.pressed.connect(Game.go_to_main_menu)
+	row.add_child(to_menu)
+	return panel
+
+
+## Ход заканчивается сам, когда кончились часы, или по кнопке.
+## Неоконченный маршрут сохраняется: в свой следующий ход отряд пойдёт дальше.
+func _end_turn() -> void:
+	if Game.clock.finished:
+		return
+	Game.end_turn()
+	_skip_other_players()
+	_after_turn_change()
+
+
+## Пока у соперников нет ИИ, их ходы на карте пропускаются сразу.
+## TODO: здесь будет быстрый ход ИИ через те же правила.
+func _skip_other_players() -> void:
+	var clock := Game.clock
+	var guard := clock.player_count + 1
+	while not clock.finished and clock.active_player != PLAYER and guard > 0:
+		Game.end_turn()
+		guard -= 1
+
+
+func _after_turn_change() -> void:
+	var clock := Game.clock
+	if clock.finished:
+		_game_over.visible = true
+		_show_banner("Конец партии")
+		return
+	_show_banner("День %d" % clock.day)
+	_preview_key = Vector2i(-1, -1)
+
+
+func _show_banner(text: String) -> void:
+	_banner.text = text
+	var tween := create_tween()
+	_banner.modulate.a = 0.0
+	tween.tween_property(_banner, "modulate:a", 1.0, 0.25)
+	tween.tween_interval(1.1)
+	tween.tween_property(_banner, "modulate:a", 0.0, 0.6)
+
+
+## Прогноз времени пути до точки под курсором и обновление панели часов.
+func _update_preview(squad: Squad) -> void:
+	var clock := Game.clock
+	var target := _mouse_map_pos()
+	var region := map.region_at(target)
+	var over_ui := get_viewport().gui_get_hovered_control() != null
+	var can_aim := region != null and not over_ui and not clock.finished \
+			and map.fog[PLAYER].is_explored(region.id) and not region.is_water()
+	if can_aim:
+		var key := Vector2i(region.id, squad.region_id)
+		if key != _preview_key:
+			_preview_key = key
+			_preview_route = MovementRules.plan_route(map, squad, target)
+		elif not _preview_route.is_empty():
+			# Цель двигается внутри того же региона: меняем только последнюю точку.
+			var pts: PackedVector2Array = _preview_route.points
+			pts[pts.size() - 1] = target
+			_preview_route.points = pts
+	else:
+		_preview_key = Vector2i(-1, -1)
+		_preview_route = {}
+	var preview := -1.0
+	var is_order := false
+	if not _preview_route.is_empty():
+		var timeline := MovementRules.route_timeline(map, squad, _preview_route.points, _preview_route.regions)
+		preview = timeline[timeline.size() - 1]
+		_draw_split_route(squad, _preview_route.points, timeline, _preview_today, _preview_later)
+	else:
+		_preview_today.visible = false
+		_preview_later.visible = false
+		if squad.is_moving():
+			preview = MovementRules.remaining_minutes(map, squad)
+			is_order = true
+	_clock_panel.show_clock(clock, preview, is_order)
+
+
+## Разбить маршрут на две линии: докуда отряд дойдёт сегодня и остальное.
+func _draw_split_route(squad: Squad, points: PackedVector2Array, timeline: PackedFloat32Array,
+		today: Line2D, later: Line2D) -> void:
+	var cut := MovementRules.route_point_at(squad, points, timeline, Game.clock.minutes_left())
+	var first := PackedVector2Array([squad.position])
+	for i in cut.index:
+		first.append(points[i])
+	first.append(cut.point)
+	today.points = first
+	today.visible = true
+	if cut.index >= points.size():
+		later.visible = false
+		return
+	var rest := PackedVector2Array([cut.point])
+	for i in range(cut.index, points.size()):
+		rest.append(points[i])
+	later.points = rest
+	later.visible = true
 
 
 func _update_fog(force: bool) -> void:
@@ -115,11 +329,10 @@ func _update_fog(force: bool) -> void:
 func _update_path_line(squad: Squad) -> void:
 	if not squad.is_moving():
 		path_line.visible = false
+		_path_later.visible = false
 		return
-	path_line.visible = true
-	var pts := PackedVector2Array([squad.position])
-	pts.append_array(squad.waypoints)
-	path_line.points = pts
+	var timeline := MovementRules.route_timeline(map, squad, squad.waypoints, squad.waypoint_regions)
+	_draw_split_route(squad, squad.waypoints, timeline, path_line, _path_later)
 
 
 func _mouse_map_pos() -> Vector2:
@@ -136,7 +349,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var button := event as InputEventMouseButton
 	if button and button.pressed and button.button_index == MOUSE_BUTTON_LEFT:
 		var squad := _player_squad()
-		if squad:
+		if squad and not Game.clock.finished:
 			MovementRules.order_move(map, squad, _mouse_map_pos())
 		return
 	if event is InputEventMouseMotion:

@@ -40,13 +40,13 @@ func test_cannot_order_move_into_water() -> void:
 	assert_false(squad.is_moving())
 
 
-func test_squad_reaches_target_in_real_time() -> void:
+func test_squad_reaches_target() -> void:
 	var target := map.region(map.start_regions[1]).center
 	assert_true(MovementRules.order_move(map, squad, target))
 	var elapsed := 0.0
-	while squad.is_moving() and elapsed < 600.0:
-		MovementRules.advance(map, squad, 0.1)
-		elapsed += 0.1
+	while squad.is_moving() and elapsed < 100000.0:
+		MovementRules.advance(map, squad, 10.0)
+		elapsed += 10.0
 	assert_false(squad.is_moving())
 	assert_almost_eq(squad.position.distance_to(target), 0.0, 0.01)
 	assert_eq(squad.region_id, map.start_regions[1])
@@ -68,15 +68,15 @@ func test_rough_terrain_is_slower() -> void:
 	a.waypoint_regions = PackedInt32Array([plains.id])
 	b.waypoints = PackedVector2Array([b.position + Vector2(500, 0)])
 	b.waypoint_regions = PackedInt32Array([swamp.id])
-	MovementRules.advance(map, a, 1.0)
-	MovementRules.advance(map, b, 1.0)
+	MovementRules.advance(map, a, 60.0)
+	MovementRules.advance(map, b, 60.0)
 	assert_gt(a.position.distance_to(plains.center), b.position.distance_to(swamp.center))
 
 
 func test_movement_turns_squad_facing() -> void:
 	var start := squad.position
 	assert_true(MovementRules.order_move(map, squad, map.region(map.start_regions[1]).center))
-	MovementRules.advance(map, squad, 0.2)
+	MovementRules.advance(map, squad, 10.0)
 	var moved := (squad.position - start).normalized()
 	assert_almost_eq(squad.facing.dot(moved), 1.0, 0.01)
 
