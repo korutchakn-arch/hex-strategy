@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/item_def.gd" id="1_86o47"]
+
+[resource]
+script = ExtResource("1_86o47")
+id = "nasal_helm"
+display_name = "Шлем с наносником"
+slot = 0
+look = "nasal_helm"
+color = Color(0.62, 0.64, 0.68, 1)
+trim_color = Color(0.3, 0.3, 0.32, 1)
+description = "Железный купол с полосой, прикрывающей нос."

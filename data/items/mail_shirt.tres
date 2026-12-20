@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/item_def.gd" id="1_8p1kf"]
+
+[resource]
+script = ExtResource("1_8p1kf")
+id = "mail_shirt"
+display_name = "Кольчуга с сюрко"
+slot = 1
+look = "mail_shirt"
+color = Color(0.5, 0.52, 0.55, 1)
+trim_color = Color(0.36, 0.24, 0.15, 1)
+shows_side_color = true
+description = "Кольчужная рубаха под накидкой цвета отряда."

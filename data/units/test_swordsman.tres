@@ -1,6 +1,11 @@
-[gd_resource type="Resource" script_class="UnitDef" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="UnitDef" format=3 uid="uid://13sa4jnrte3j"]
 
-[ext_resource type="Script" path="res://data/defs/unit_def.gd" id="1_def"]
+[ext_resource type="Script" uid="uid://btpxv7f7d0gl3" path="res://data/defs/unit_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://data/defs/item_def.gd" id="2_mykot"]
+[ext_resource type="Resource" path="res://data/items/nasal_helm.tres" id="3_4nfdv"]
+[ext_resource type="Resource" path="res://data/items/mail_shirt.tres" id="4_8tls8"]
+[ext_resource type="Resource" path="res://data/items/arming_sword.tres" id="5_uyrcb"]
+[ext_resource type="Resource" path="res://data/items/round_shield.tres" id="6_2y7nw"]
 
 [resource]
 script = ExtResource("1_def")
@@ -9,5 +14,4 @@ display_name = "Мечник"
 max_hp = 30
 attack = 6
 defense = 4
-initiative = 10
-speed = 3
+starting_equipment = Array[ExtResource("2_mykot")]([ExtResource("3_4nfdv"), ExtResource("4_8tls8"), ExtResource("5_uyrcb"), ExtResource("6_2y7nw")])

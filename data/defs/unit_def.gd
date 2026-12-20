@@ -2,9 +2,9 @@ class_name UnitDef
 extends Resource
 ## Слой 1, определения. Описание типа бойца: только данные, без логики.
 ## Конкретные бойцы лежат в data/units/*.tres и создаются в редакторе.
-
-## Как боец атакует. Бойцы ближнего боя создают зону контроля вокруг себя.
-enum AttackKind { MELEE, RANGED }
+##
+## display_name — это класс бойца («Мечник»), а не его имя. Класс не привязан
+## к оружию: мечник может взять лук или булаву (см. README, «Классы и экипировка»).
 
 @export var id: String = ""
 @export var display_name: String = ""
@@ -14,13 +14,11 @@ enum AttackKind { MELEE, RANGED }
 @export var initiative: int = 10
 ## Сколько шестиугольников боец проходит за ход.
 @export var speed: int = 3
-## Тип атаки. MELEE создаёт зону контроля на соседних клетках.
-@export var attack_kind: AttackKind = AttackKind.MELEE
-## Сколько атак по возможности боец может провести за раунд.
-@export var opportunity_attacks: int = 1
-
-
-## Создаёт ли боец зону контроля (ЗК): соседние гексы. Враг, который уходит
-## из ЗК, получает атаку по возможности.
-func exerts_zone_of_control() -> bool:
-	return attack_kind == AttackKind.MELEE
+## Дальность обзора в клетках (туман войны в бою). Деревья и валуны закрывают обзор.
+@export var vision: int = 5
+## Основа фигурки, на которую надевается экипировка: "human", "skeleton".
+## Рисунки — в scenes/battle/pawn_looks.gd.
+@export var body: String = "human"
+## С чем боец выходит в бой. Сейчас набор фиксированный для класса;
+## позже экипировку будет выбирать игрок. По одному предмету на слот.
+@export var starting_equipment: Array[ItemDef] = []

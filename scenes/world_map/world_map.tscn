@@ -1,45 +1,165 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://scenes/world_map/world_map.gd" id="1_world"]
+[ext_resource type="Script" path="res://scenes/world_map/ground_view.gd" id="2_ground"]
+[ext_resource type="Script" path="res://scenes/world_map/map_camera.gd" id="3_camera"]
+[ext_resource type="Shader" path="res://scenes/world_map/ground.gdshader" id="4_ground_shader"]
+[ext_resource type="Script" path="res://scenes/world_map/terrain_rect.gd" id="5_rect"]
+[ext_resource type="Script" path="res://scenes/world_map/things_view.gd" id="6_things"]
+[ext_resource type="Script" path="res://scenes/world_map/fog_view.gd" id="7_fog"]
+[ext_resource type="Shader" path="res://scenes/world_map/fog.gdshader" id="8_fog_shader"]
 
-[node name="WorldMap" type="Control"]
-layout_mode = 3
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
+[sub_resource type="FastNoiseLite" id="Noise_detail"]
+frequency = 0.02
+fractal_octaves = 4
+
+[sub_resource type="NoiseTexture2D" id="Tex_detail"]
+width = 256
+height = 256
+seamless = true
+noise = SubResource("Noise_detail")
+
+[sub_resource type="FastNoiseLite" id="Noise_warp"]
+seed = 17
+frequency = 0.015
+
+[sub_resource type="NoiseTexture2D" id="Tex_warp"]
+width = 256
+height = 256
+seamless = true
+noise = SubResource("Noise_warp")
+
+[sub_resource type="ShaderMaterial" id="Mat_ground"]
+shader = ExtResource("4_ground_shader")
+shader_parameter/detail_noise = SubResource("Tex_detail")
+shader_parameter/warp_noise = SubResource("Tex_warp")
+
+[sub_resource type="ShaderMaterial" id="Mat_fog"]
+shader = ExtResource("8_fog_shader")
+
+[sub_resource type="Shader" id="Shader_vignette"]
+code = "shader_type canvas_item;
+// Мрачная виньетка по краям экрана.
+uniform float strength = 0.7;
+void fragment() {
+	vec2 d = UV - vec2(0.5);
+	float v = smoothstep(0.35, 0.85, length(d * vec2(1.0, 1.25)));
+	COLOR = vec4(0.02, 0.025, 0.03, v * strength);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="Mat_vignette"]
+shader = SubResource("Shader_vignette")
+
+[node name="WorldMap" type="Node2D"]
 script = ExtResource("1_world")
 
-[node name="Background" type="ColorRect" parent="."]
-layout_mode = 1
+[node name="Ground" type="Node2D" parent="."]
+script = ExtResource("2_ground")
+
+[node name="Terrain" type="Node2D" parent="Ground"]
+material = SubResource("Mat_ground")
+script = ExtResource("5_rect")
+
+[node name="HoverFill" type="Polygon2D" parent="Ground"]
+visible = false
+color = Color(1, 0.95, 0.8, 0.1)
+
+[node name="HoverLine" type="Line2D" parent="Ground"]
+visible = false
+width = 2.5
+default_color = Color(0.9, 0.82, 0.55, 0.7)
+
+[node name="PathLine" type="Line2D" parent="Ground"]
+visible = false
+width = 4.0
+default_color = Color(0.85, 0.75, 0.45, 0.75)
+joint_mode = 2
+begin_cap_mode = 2
+end_cap_mode = 2
+
+[node name="Things" type="Node2D" parent="."]
+y_sort_enabled = true
+script = ExtResource("6_things")
+
+[node name="Fog" type="Node2D" parent="."]
+script = ExtResource("7_fog")
+
+[node name="FogRect" type="Node2D" parent="Fog"]
+material = SubResource("Mat_fog")
+script = ExtResource("5_rect")
+
+[node name="Camera" type="Camera2D" parent="."]
+script = ExtResource("3_camera")
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="Vignette" type="ColorRect" parent="UI"]
+material = SubResource("Mat_vignette")
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.12, 0.18, 0.13, 1)
+mouse_filter = 2
 
-[node name="Center" type="CenterContainer" parent="."]
-layout_mode = 1
-anchors_preset = 15
+[node name="TopBar" type="PanelContainer" parent="UI"]
+anchors_preset = 10
 anchor_right = 1.0
-anchor_bottom = 1.0
+offset_bottom = 52.0
 grow_horizontal = 2
-grow_vertical = 2
 
-[node name="Rows" type="VBoxContainer" parent="Center"]
+[node name="Row" type="HBoxContainer" parent="UI/TopBar"]
 layout_mode = 2
-theme_override_constants/separation = 24
+theme_override_constants/separation = 12
 
-[node name="InfoLabel" type="Label" parent="Center/Rows"]
-unique_name_in_owner = true
+[node name="Title" type="Label" parent="UI/TopBar/Row"]
 layout_mode = 2
+size_flags_horizontal = 3
 text = "Карта мира"
-horizontal_alignment = 1
 
-[node name="MenuButton" type="Button" parent="Center/Rows"]
+[node name="SeedLabel" type="Label" parent="UI/TopBar/Row"]
+layout_mode = 2
+text = "Seed:"
+
+[node name="SeedEdit" type="LineEdit" parent="UI/TopBar/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+tooltip_text = "Введите число и нажмите Enter"
+
+[node name="NewMapButton" type="Button" parent="UI/TopBar/Row"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 4
-text = "В главное меню"
+text = "Новая карта"
+
+[node name="ZonesCheck" type="CheckButton" parent="UI/TopBar/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Зоны"
+
+[node name="FogCheck" type="CheckButton" parent="UI/TopBar/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Туман"
+
+[node name="MenuButton" type="Button" parent="UI/TopBar/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "В меню"
+
+[node name="InfoPanel" type="PanelContainer" parent="UI"]
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -84.0
+grow_horizontal = 2
+grow_vertical = 0
+
+[node name="InfoLabel" type="Label" parent="UI/InfoPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3

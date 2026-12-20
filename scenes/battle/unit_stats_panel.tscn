@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/battle/unit_stats_panel.gd" id="1_stats"]
+
+[node name="UnitStatsPanel" type="PanelContainer"]
+visible = false
+custom_minimum_size = Vector2(300, 0)
+offset_right = 300.0
+offset_bottom = 200.0
+mouse_filter = 0
+script = ExtResource("1_stats")
