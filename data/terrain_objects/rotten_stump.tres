@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TerrainObjectDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/defs/terrain_object_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = "rotten_stump"
+display_name = "Трухлявый пень"
+blocks_movement = false
+look = "rotten_stump"
+description = "Низкий гнилой пень. Можно встать и пройти."

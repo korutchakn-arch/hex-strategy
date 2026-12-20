@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/item_def.gd" id="1_u3x48"]
+
+[resource]
+script = ExtResource("1_u3x48")
+id = "tattered_tabard"
+display_name = "Истлевшая накидка"
+slot = 1
+look = "tattered_tabard"
+color = Color(0.3, 0.27, 0.22, 1)
+trim_color = Color(0.36, 0.24, 0.15, 1)
+shows_side_color = true
+description = "Обрывки ткани на рёбрах. Цвет отряда едва угадывается."

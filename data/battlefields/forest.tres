@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="BattlefieldDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/terrain_object_def.gd" id="1_g07od"]
+[ext_resource type="Resource" path="res://data/terrain_objects/rotten_tree.tres" id="2_0bqxu"]
+[ext_resource type="Resource" path="res://data/terrain_objects/dead_tree.tres" id="3_1h3rq"]
+[ext_resource type="Resource" path="res://data/terrain_objects/mossy_boulder.tres" id="4_a3l7g"]
+[ext_resource type="Resource" path="res://data/terrain_objects/fallen_branches.tres" id="5_e5ii1"]
+[ext_resource type="Resource" path="res://data/terrain_objects/mossy_stones.tres" id="6_3csv6"]
+[ext_resource type="Resource" path="res://data/terrain_objects/rotten_stump.tres" id="7_of8ia"]
+[ext_resource type="Resource" path="res://data/terrain_objects/dead_grass.tres" id="8_yaec5"]
+[ext_resource type="Resource" path="res://data/terrain_objects/toadstools.tres" id="9_ybv8p"]
+[ext_resource type="Script" path="res://data/defs/battlefield_def.gd" id="10_0ey5v"]
+
+[resource]
+script = ExtResource("10_0ey5v")
+id = "forest"
+display_name = "Гнилой лес"
+blockers = Array[ExtResource("1_g07od")]([ExtResource("2_0bqxu"), ExtResource("3_1h3rq"), ExtResource("4_a3l7g")])
+blocker_weights = PackedFloat32Array(5, 3, 1.2)
+clutter = Array[ExtResource("1_g07od")]([ExtResource("5_e5ii1"), ExtResource("6_3csv6"), ExtResource("7_of8ia"), ExtResource("8_yaec5"), ExtResource("9_ybv8p")])
+clutter_weights = PackedFloat32Array(4, 2, 1.5, 4, 1)
+ground_colors = PackedColorArray(0.2, 0.222, 0.158, 1, 0.222, 0.238, 0.164, 1, 0.183, 0.212, 0.162, 1, 0.226, 0.207, 0.152, 1, 0.2, 0.198, 0.158, 1)
+earth_color = Color(0.17, 0.135, 0.1, 1)
+backdrop_color = Color(0.055, 0.065, 0.06, 1)

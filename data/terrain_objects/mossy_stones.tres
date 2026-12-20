@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TerrainObjectDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/defs/terrain_object_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = "mossy_stones"
+display_name = "Замшелые камни"
+blocks_movement = false
+look = "mossy_stones"
+description = "Мелкие камни во мху. Можно встать и пройти."

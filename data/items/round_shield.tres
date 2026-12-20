@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/item_def.gd" id="1_5llvw"]
+
+[resource]
+script = ExtResource("1_5llvw")
+id = "round_shield"
+display_name = "Круглый щит"
+slot = 3
+look = "round_shield"
+color = Color(0.45, 0.32, 0.2, 1)
+trim_color = Color(0.62, 0.64, 0.68, 1)
+shows_side_color = true
+description = "Деревянный щит с железным умбоном, раскрашен в цвет отряда."

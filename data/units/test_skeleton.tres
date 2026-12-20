@@ -1,6 +1,11 @@
-[gd_resource type="Resource" script_class="UnitDef" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="UnitDef" format=3 uid="uid://mhn0r3yjpokq"]
 
-[ext_resource type="Script" path="res://data/defs/unit_def.gd" id="1_def"]
+[ext_resource type="Script" uid="uid://btpxv7f7d0gl3" path="res://data/defs/unit_def.gd" id="1_def"]
+[ext_resource type="Script" path="res://data/defs/item_def.gd" id="2_v8foh"]
+[ext_resource type="Resource" path="res://data/items/rusty_kettle_hat.tres" id="3_3s8hk"]
+[ext_resource type="Resource" path="res://data/items/tattered_tabard.tres" id="4_a3qw4"]
+[ext_resource type="Resource" path="res://data/items/rusty_axe.tres" id="5_x0a8a"]
+[ext_resource type="Resource" path="res://data/items/cracked_shield.tres" id="6_56b4q"]
 
 [resource]
 script = ExtResource("1_def")
@@ -11,3 +16,6 @@ attack = 5
 defense = 2
 initiative = 12
 speed = 4
+vision = 4
+body = "skeleton"
+starting_equipment = Array[ExtResource("2_v8foh")]([ExtResource("3_3s8hk"), ExtResource("4_a3qw4"), ExtResource("5_x0a8a"), ExtResource("6_56b4q")])
