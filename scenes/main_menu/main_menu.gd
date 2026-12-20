@@ -3,6 +3,7 @@ extends Control
 
 @onready var main_buttons: VBoxContainer = %MainButtons
 @onready var start_button: Button = %StartButton
+@onready var world_map_button: Button = %WorldMapButton
 @onready var continue_button: Button = %ContinueButton
 @onready var settings_button: Button = %SettingsButton
 @onready var quit_button: Button = %QuitButton
@@ -18,6 +19,7 @@ extends Control
 
 func _ready() -> void:
 	start_button.pressed.connect(_on_start_pressed)
+	world_map_button.pressed.connect(_on_world_map_pressed)
 	continue_button.pressed.connect(_on_continue_pressed)
 	settings_button.pressed.connect(_open_settings)
 	quit_button.pressed.connect(_on_quit_pressed)
@@ -39,6 +41,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_start_pressed() -> void:
 	# Временно: сразу тестовый бой, без лобби, выбора фракций и карты мира.
 	Game.start_test_battle()
+
+
+func _on_world_map_pressed() -> void:
+	# Временно: сразу карта мира, без лобби и выбора фракций.
+	Game.start_new_game()
 
 
 func _on_continue_pressed() -> void:

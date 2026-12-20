@@ -54,6 +54,11 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Начать / Тест боя"
 
+[node name="WorldMapButton" type="Button" parent="Center/Layout/MainButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Карта мира (генерация)"
+
 [node name="ContinueButton" type="Button" parent="Center/Layout/MainButtons"]
 unique_name_in_owner = true
 layout_mode = 2
