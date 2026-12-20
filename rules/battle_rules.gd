@@ -61,6 +61,125 @@ static func reachable_cells(battle: Battle, unit: Unit) -> Dictionary:
 	return Hex.reachable(unit.coord, unit.def.speed, battle.radius, occupied_cells(battle, unit))
 
 
+## Вражеские бойцы ближнего боя, чья зона контроля (соседний гекс) касается клетки cell.
+static func zone_controllers(battle: Battle, unit: Unit, cell: Vector2i) -> Array[Unit]:
+	var result: Array[Unit] = []
+	var my_group := battle.group_of(unit)
+	if my_group == null:
+		return result
+	for other in battle.all_units():
+		if other == unit or not other.is_alive() or not other.def.exerts_zone_of_control():
+			continue
+		var other_group := battle.group_of(other)
+		if other_group == null or other_group.side == my_group.side:
+			continue
+		if Hex.distance(other.coord, cell) == 1:
+			result.append(other)
+	result.sort_custom(func(a: Unit, b: Unit) -> bool: return a.id < b.id)
+	return result
+
+
+## Вражеская зона контроля для бойца unit (Vector2i -> true): все клетки поля
+## рядом с живыми вражескими бойцами ближнего боя. Для подсветки в UI.
+static func enemy_zone_of_control(battle: Battle, unit: Unit) -> Dictionary:
+	var zone: Dictionary = {}
+	if battle == null or unit == null:
+		return zone
+	var my_group := battle.group_of(unit)
+	if my_group == null:
+		return zone
+	for other in battle.all_units():
+		if not other.is_alive() or not other.def.exerts_zone_of_control():
+			continue
+		var other_group := battle.group_of(other)
+		if other_group == null or other_group.side == my_group.side:
+			continue
+		for n in Hex.neighbors(other.coord):
+			if Hex.in_bounds(n, battle.radius):
+				zone[n] = true
+	return zone
+
+
+## Враги, которые проведут атаку по возможности, если unit шагнёт из from в to:
+## боец уходит из их зоны контроля (был рядом, а после шага уже нет), и у них
+## ещё осталась атака по возможности в этом раунде. already_used: id тех, кто
+## уже ударил по ходу этого перемещения (Vector2i не нужен, только id -> true).
+static func opportunity_attackers(battle: Battle, unit: Unit, from: Vector2i, to: Vector2i,
+		already_used: Dictionary = {}) -> Array[Unit]:
+	var result: Array[Unit] = []
+	for enemy in zone_controllers(battle, unit, from):
+		if Hex.distance(enemy.coord, to) == 1:
+			continue
+		if enemy.opportunity_attacks_left - int(already_used.get(enemy.id, 0)) <= 0:
+			continue
+		result.append(enemy)
+	return result
+
+
+## Маршрут бойца до клетки target: из путей не длиннее его скорости выбирается тот,
+## что провоцирует меньше атак по возможности, а при равенстве — самый короткий.
+## Возвращает клетки пути без стартовой; пустой массив, если клетка недостижима.
+static func move_path(battle: Battle, unit: Unit, target: Vector2i) -> Array[Vector2i]:
+	var empty: Array[Vector2i] = []
+	if battle == null or unit == null or target == unit.coord:
+		return empty
+	var blocked := occupied_cells(battle, unit)
+	if blocked.has(target) or not Hex.in_bounds(target, battle.radius):
+		return empty
+	var max_steps: int = unit.def.speed
+	# Слои по числу шагов: best[cell] = {"cost": провокаций, "prev": клетка, "used": {id: n}}.
+	var layers: Array[Dictionary] = [{unit.coord: {"cost": 0, "prev": null, "used": {}}}]
+	for step in max_steps:
+		var next: Dictionary = {}
+		var cur: Dictionary = layers[step]
+		var keys := cur.keys()
+		keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			return a.x < b.x or (a.x == b.x and a.y < b.y))
+		for cell in keys:
+			var entry: Dictionary = cur[cell]
+			for n in Hex.neighbors(cell):
+				if not Hex.in_bounds(n, battle.radius) or blocked.has(n):
+					continue
+				var hitters := opportunity_attackers(battle, unit, cell, n, entry["used"])
+				var cost: int = entry["cost"] + hitters.size()
+				if next.has(n) and int(next[n]["cost"]) <= cost:
+					continue
+				var used: Dictionary = (entry["used"] as Dictionary).duplicate()
+				for h in hitters:
+					used[h.id] = int(used.get(h.id, 0)) + 1
+				next[n] = {"cost": cost, "prev": cell, "used": used}
+		layers.append(next)
+
+	var best_step := -1
+	var best_cost := 1_000_000
+	for step in range(1, layers.size()):
+		if layers[step].has(target) and int(layers[step][target]["cost"]) < best_cost:
+			best_cost = int(layers[step][target]["cost"])
+			best_step = step
+	if best_step < 0:
+		return empty
+	var result: Array[Vector2i] = []
+	var cell_at := target
+	for step in range(best_step, 0, -1):
+		result.append(cell_at)
+		cell_at = layers[step][cell_at]["prev"]
+	result.reverse()
+	return result
+
+
+## Кто ударит по бойцу при перемещении по маршруту path (для подсказки в UI).
+static func preview_opportunity_attackers(battle: Battle, unit: Unit, path: Array[Vector2i]) -> Array[Unit]:
+	var result: Array[Unit] = []
+	var used: Dictionary = {}
+	var from := unit.coord
+	for to in path:
+		for h in opportunity_attackers(battle, unit, from, to, used):
+			used[h.id] = int(used.get(h.id, 0)) + 1
+			result.append(h)
+		from = to
+	return result
+
+
 ## Соседние вражеские бойцы, которых может атаковать активный боец.
 static func attackable_targets(battle: Battle, unit: Unit) -> Array[Unit]:
 	var targets: Array[Unit] = []
@@ -148,23 +267,43 @@ static func execute(battle: Battle, cmd: BattleCommand) -> Dictionary:
 
 static func _apply_move(battle: Battle, actor: Unit, cmd: MoveCommand) -> Dictionary:
 	var from := actor.coord
-	actor.coord = cmd.target
+	var path := move_path(battle, actor, cmd.target)
+	var strikes: Array[Dictionary] = []
 	battle.has_moved = true
+	# Идём по маршруту шаг за шагом: уход из зоны контроля врага провоцирует его удар.
+	for to in path:
+		for enemy in opportunity_attackers(battle, actor, actor.coord, to):
+			enemy.opportunity_attacks_left -= 1
+			var damage := _roll_damage(battle, enemy, actor)
+			actor.hp = maxi(0, actor.hp - damage)
+			strikes.append({"attacker_id": enemy.id, "damage": damage, "killed": not actor.is_alive()})
+			if not actor.is_alive():
+				break
+		if not actor.is_alive():
+			break
+		actor.coord = to
+
+	var killed := not actor.is_alive()
+	if killed:
+		# Боец погиб, не успев уйти: его ход окончен.
+		_advance_turn(battle)
 	return {
 		"ok": true,
 		"type": "move",
 		"unit_id": actor.id,
 		"from": from,
-		"to": cmd.target,
-		"finished": false,
-		"winner_side": -1,
+		"to": actor.coord,
+		"path": path,
+		"opportunity_attacks": strikes,
+		"killed": killed,
+		"finished": is_finished(battle),
+		"winner_side": winner_side(battle) if is_finished(battle) else -1,
 	}
 
 
 static func _apply_attack(battle: Battle, actor: Unit, cmd: AttackCommand) -> Dictionary:
 	var target := battle.unit_by_id(cmd.target_id)
-	var roll := battle.rng.randi_range(-1, 1)
-	var damage := maxi(1, actor.def.attack + roll - _defense_mitigation(target))
+	var damage := _roll_damage(battle, actor, target)
 	target.hp = maxi(0, target.hp - damage)
 	var killed := not target.is_alive()
 	if killed:
@@ -193,6 +332,11 @@ static func _apply_wait(battle: Battle, actor: Unit) -> Dictionary:
 	}
 
 
+static func _roll_damage(battle: Battle, attacker: Unit, defender: Unit) -> int:
+	var roll := battle.rng.randi_range(-1, 1)
+	return maxi(1, attacker.def.attack + roll - _defense_mitigation(defender))
+
+
 static func _defense_mitigation(defender: Unit) -> int:
 	return int(floor(float(maxi(0, defender.def.defense)) * 0.5))
 
@@ -213,6 +357,9 @@ static func _rebuild_turn_queue(battle: Battle) -> void:
 	for unit in battle.all_units():
 		if unit.is_alive():
 			alive.append(unit)
+	# Новый раунд: каждый боец снова может провести свои атаки по возможности.
+	for unit in alive:
+		unit.opportunity_attacks_left = unit.def.opportunity_attacks
 	alive.sort_custom(func(a: Unit, b: Unit) -> bool:
 		if a.def.initiative != b.def.initiative:
 			return a.def.initiative > b.def.initiative

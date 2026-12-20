@@ -24,6 +24,8 @@ var _is_player_turn := false
 var _ai_running := false
 var _reachable: Dictionary = {}
 var _attackable_ids: Dictionary = {}
+## Вражеская зона контроля для активного бойца игрока (Vector2i -> true).
+var _enemy_zone: Dictionary = {}
 
 
 func _ready() -> void:
@@ -167,12 +169,14 @@ func _refresh_turn_state() -> void:
 	_is_player_turn = false
 	_reachable.clear()
 	_attackable_ids.clear()
+	_enemy_zone.clear()
 
 	if not finished and _active_unit != null:
 		var group := battle.group_of(_active_unit)
 		_is_player_turn = group != null and group.controller == UnitGroup.Controller.PLAYER
 		if _is_player_turn and not _ai_running:
 			_reachable = BattleRules.reachable_cells(battle, _active_unit)
+			_enemy_zone = BattleRules.enemy_zone_of_control(battle, _active_unit)
 			for target in BattleRules.attackable_targets(battle, _active_unit):
 				_attackable_ids[target.id] = true
 
@@ -207,13 +211,23 @@ func _update_hover_label() -> void:
 		var text := "%s  ОЗ %d/%d  атака %d  защита %d  инициатива %d  скорость %d" % [
 			unit.def.display_name, unit.hp, unit.def.max_hp, unit.def.attack,
 			unit.def.defense, unit.def.initiative, unit.def.speed]
+		if unit.def.exerts_zone_of_control():
+			text += "  ·  зона контроля, атак по возможности: %d/%d" % [
+				unit.opportunity_attacks_left, unit.def.opportunity_attacks]
 		if _is_player_turn and _active_unit != null and _attackable_ids.has(unit.id):
 			var dmg := BattleRules.preview_damage_range(_active_unit, unit)
 			text += "  ·  ЛКМ: атака (%d–%d урона)" % [dmg.x, dmg.y]
 		hover_label.text = text
 	elif _is_player_turn and _reachable.has(hovered):
+		var route := BattleRules.move_path(battle, _active_unit, hovered)
 		hover_label.text = "Клетка (%d, %d) · шагов: %d · ЛКМ: переместиться" % [
-			hovered.x, hovered.y, int(_reachable[hovered])]
+			hovered.x, hovered.y, route.size()]
+		var hitters := BattleRules.preview_opportunity_attackers(battle, _active_unit, route)
+		if not hitters.is_empty():
+			var names: PackedStringArray = []
+			for h in hitters:
+				names.append(h.def.display_name)
+			hover_label.text += " · выход из зоны контроля, атака по возможности: %s" % ", ".join(names)
 	elif Hex.in_bounds(hovered, battle.radius):
 		hover_label.text = "Клетка (%d, %d)" % [hovered.x, hovered.y]
 	else:
@@ -226,7 +240,13 @@ func _record_log(res: Dictionary) -> void:
 	match str(res.get("type", "")):
 		"move":
 			var to: Vector2i = res["to"]
-			log_label.text = "%s перемещается на (%d, %d)" % [actor_name, to.x, to.y]
+			var text := "%s перемещается на (%d, %d)" % [actor_name, to.x, to.y]
+			for strike in res.get("opportunity_attacks", []):
+				var hitter := battle.unit_by_id(int(strike["attacker_id"]))
+				var hitter_name := hitter.def.display_name if hitter != null else "Враг"
+				text += " · %s бьёт по возможности: −%d ОЗ%s" % [
+					hitter_name, int(strike["damage"]), " (повержен!)" if strike["killed"] else ""]
+			log_label.text = text
 		"attack":
 			var target := battle.unit_by_id(int(res.get("target_id", -1)))
 			var target_name := target.def.display_name if target != null else "цель"
@@ -292,11 +312,13 @@ func _draw() -> void:
 		for p in outline:
 			border.append(p + center)
 		draw_polyline(border, border_col, border_width)
+		# Клетки вражеской зоны контроля: пунктир внутри гекса.
+		if _enemy_zone.has(cell) and unit_here == null:
+			_draw_zone_marker(center, is_reach_cell)
 
 	# Предпросмотр маршрута до клетки под курсором.
 	if _is_player_turn and _active_unit != null and _reachable.has(hovered):
-		var blocked := BattleRules.occupied_cells(battle, _active_unit)
-		var steps := Hex.path(_active_unit.coord, hovered, battle.radius, blocked)
+		var steps := BattleRules.move_path(battle, _active_unit, hovered)
 		if not steps.is_empty():
 			var line := PackedVector2Array([origin + Hex.to_pixel(_active_unit.coord, HEX_SIZE)])
 			for s in steps:
@@ -328,3 +350,13 @@ func _draw() -> void:
 			draw_rect(Rect2(bar_pos, Vector2(bar_w * hp_ratio, bar_h)), Color(0.35, 0.85, 0.4))
 			draw_string(font, center + Vector2(-HEX_SIZE, HEX_SIZE * 0.58 + 20), str(unit.hp),
 				HORIZONTAL_ALIGNMENT_CENTER, HEX_SIZE * 2.0, 12, Color(1, 1, 1, 0.9))
+
+
+## Пунктир внутри клетки вражеской зоны контроля: уход отсюда провоцирует удар.
+func _draw_zone_marker(center: Vector2, reachable: bool) -> void:
+	var col := Color(0.95, 0.45, 0.3, 0.9 if reachable else 0.45)
+	var inner := Hex.corners(HEX_SIZE - 6.0)
+	for i in inner.size():
+		var a := center + inner[i]
+		var b := center + inner[(i + 1) % inner.size()]
+		draw_dashed_line(a, b, col, 2.0, 5.0)
