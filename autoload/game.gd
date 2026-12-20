@@ -15,8 +15,10 @@ const SAVE_PATH := "user://savegame.save"
 
 ## Seed текущей партии: от него строится карта и всё случайное в мире.
 var world_seed: int = 0
-## Состояние мира. Пока null: WorldMap, Squad, Castle появятся позже.
+## Состояние мира. Пока null: Squad, Castle появятся позже.
 var world_state = null
+## Карта мира текущей партии (строится WorldMapGenerator из world_seed).
+var world_map: WorldMap = null
 ## Текущий бой или null, если боя нет.
 var current_battle: Battle = null
 ## Куда вернуться после боя.
@@ -40,10 +42,17 @@ func go_to_main_menu() -> void:
 # --- Карта мира -------------------------------------------------------------
 
 func start_new_game(seed_value: int = -1) -> void:
-	world_seed = seed_value if seed_value >= 0 else randi()
-	world_state = null  # TODO: WorldMapGenerator.generate(world_seed)
+	new_world(seed_value)
 	world_started.emit()
 	goto_scene(WORLD_MAP_SCENE)
+
+
+## Создаёт карту мира по seed (-1 = случайный) без смены сцены.
+func new_world(seed_value: int = -1) -> WorldMap:
+	world_seed = seed_value if seed_value >= 0 else randi()
+	world_map = WorldMapGenerator.generate(world_seed)
+	world_state = null  # TODO: Squad, Castle и остальное состояние мира.
+	return world_map
 
 
 # --- Бой ----------------------------------------------------------------------

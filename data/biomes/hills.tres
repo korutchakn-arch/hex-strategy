@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="BiomeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/defs/biome_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = "hills"
+display_name = "Холмы"
+color = Color(0.35, 0.33, 0.25, 1)
+is_water = false
+move_cost = 1.6
+tags = PackedStringArray("hills")
