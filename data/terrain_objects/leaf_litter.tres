@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="TerrainObjectDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/terrain_object_def.gd" id="1_def"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Flora/GroundCover_2.png" id="2_leaf"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Flora/GroundCover_3.png" id="3_leaf"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Flora/GroundCover_4.png" id="4_leaf"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Flora/GroundCover_5.png" id="5_leaf"]
+
+[resource]
+script = ExtResource("1_def")
+id = "leaf_litter"
+display_name = "Палая листва"
+look = "leaf_litter"
+description = "Гниющие листья и сор. Можно встать и пройти."
+sprites = Array[Texture2D]([ExtResource("2_leaf"), ExtResource("3_leaf"), ExtResource("4_leaf"), ExtResource("5_leaf")])
+sprite_scale = 0.5
+sprite_anchor = Vector2(0.5, 0.5)
+sprite_tint = Color(0.7, 0.62, 0.5, 1)
+sprite_saturation = 0.4

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="TerrainObjectDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/terrain_object_def.gd" id="1_def"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Flora/Shrub_1.png" id="2_thor"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Flora/Shrub_2.png" id="3_thor"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Flora/Shrub_3.png" id="4_thor"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Flora/Shrub_6.png" id="5_thor"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Flora/Shrub_8.png" id="6_thor"]
+
+[resource]
+script = ExtResource("1_def")
+id = "thorn_bush"
+display_name = "Колючий куст"
+look = "thorn_bush"
+description = "Сухой колючий кустарник. Цепляет за одежду, но пройти можно."
+sprites = Array[Texture2D]([ExtResource("2_thor"), ExtResource("3_thor"), ExtResource("4_thor"), ExtResource("5_thor"), ExtResource("6_thor")])
+sprite_scale = 0.85
+sprite_anchor = Vector2(0.5, 0.8)
+sprite_tint = Color(0.62, 0.66, 0.52, 1)
+sprite_saturation = 0.35

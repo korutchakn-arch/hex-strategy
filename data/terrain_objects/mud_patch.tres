@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="TerrainObjectDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/terrain_object_def.gd" id="1_def"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Ground Tiles and Decals/Mud_1_Decal.png" id="2_mud"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Ground Tiles and Decals/Mud_2_Decal.png" id="3_mud"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Ground Tiles and Decals/Mud_3_Decal.png" id="4_mud"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Ground Tiles and Decals/Mud_4_Decal.png" id="5_mud"]
+
+[resource]
+script = ExtResource("1_def")
+id = "mud_patch"
+display_name = "Грязь"
+look = "mud_patch"
+description = "Раскисшая земля. Можно встать и пройти."
+sprites = Array[Texture2D]([ExtResource("2_mud"), ExtResource("3_mud"), ExtResource("4_mud"), ExtResource("5_mud")])
+sprite_scale = 0.32
+sprite_anchor = Vector2(0.5, 0.5)
+sprite_tint = Color(0.78, 0.7, 0.6, 1)
+sprite_saturation = 0.5
+sprite_squash = 0.58

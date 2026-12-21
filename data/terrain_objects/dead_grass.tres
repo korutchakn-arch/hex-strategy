@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="TerrainObjectDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/terrain_object_def.gd" id="1_def"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Flora/Tall_Grass_1.png" id="2_x3qq1"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Flora/Tall_Grass_3.png" id="3_dpq3b"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Flora/Tall_Grass_5.png" id="4_m6l5l"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Flora/Tall_Grass_7.png" id="5_ypgfm"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Flora/Tall_Grass_8.png" id="6_s2hbx"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Flora/Tall_Grass_9.png" id="7_0j0f1"]
+
+[resource]
+script = ExtResource("1_def")
+id = "dead_grass"
+display_name = "Бурьян"
+look = "dead_grass"
+description = "Пожухлая высокая трава. Можно встать и пройти."
+sprites = Array[Texture2D]([ExtResource("2_x3qq1"), ExtResource("3_dpq3b"), ExtResource("4_m6l5l"), ExtResource("5_ypgfm"), ExtResource("6_s2hbx"), ExtResource("7_0j0f1")])
+sprite_scale = 0.75
+sprite_anchor = Vector2(0.5, 0.75)
+sprite_tint = Color(0.85, 0.78, 0.6, 1)
+sprite_saturation = 0.35

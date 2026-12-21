@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="BattlefieldDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/terrain_object_def.gd" id="1_g07od"]
+[ext_resource type="Resource" path="res://data/terrain_objects/rotten_tree.tres" id="2_0bqxu"]
+[ext_resource type="Resource" path="res://data/terrain_objects/dead_tree.tres" id="3_1h3rq"]
+[ext_resource type="Resource" path="res://data/terrain_objects/mossy_boulder.tres" id="4_a3l7g"]
+[ext_resource type="Resource" path="res://data/terrain_objects/fallen_branches.tres" id="5_e5ii1"]
+[ext_resource type="Resource" path="res://data/terrain_objects/mossy_stones.tres" id="6_3csv6"]
+[ext_resource type="Resource" path="res://data/terrain_objects/mud_patch.tres" id="7_of8ia"]
+[ext_resource type="Resource" path="res://data/terrain_objects/dead_grass.tres" id="8_yaec5"]
+[ext_resource type="Resource" path="res://data/terrain_objects/toadstools.tres" id="9_ybv8p"]
+[ext_resource type="Script" path="res://data/defs/battlefield_def.gd" id="10_0ey5v"]
+[ext_resource type="Resource" path="res://data/terrain_objects/thorn_bush.tres" id="11_new"]
+[ext_resource type="Resource" path="res://data/terrain_objects/witch_ring.tres" id="12_new"]
+[ext_resource type="Resource" path="res://data/terrain_objects/pale_flowers.tres" id="13_new"]
+[ext_resource type="Resource" path="res://data/terrain_objects/leaf_litter.tres" id="14_new"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Ground Tiles and Decals/Forest_5_Tile.png" id="20_gt"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Ground Tiles and Decals/Dirt_5_Tile.png" id="21_gt"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Ground Tiles and Decals/Forest_3_Tile.png" id="22_gt"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Ground Tiles and Decals/Forest_1_Tile.png" id="23_gt"]
+
+[resource]
+script = ExtResource("10_0ey5v")
+id = "forest"
+display_name = "Гнилой лес"
+blockers = Array[ExtResource("1_g07od")]([ExtResource("2_0bqxu"), ExtResource("3_1h3rq"), ExtResource("4_a3l7g")])
+blocker_weights = PackedFloat32Array(5, 3, 1.2)
+clutter = Array[ExtResource("1_g07od")]([ExtResource("5_e5ii1"), ExtResource("6_3csv6"), ExtResource("7_of8ia"), ExtResource("8_yaec5"), ExtResource("9_ybv8p"), ExtResource("11_new"), ExtResource("12_new"), ExtResource("13_new"), ExtResource("14_new")])
+clutter_weights = PackedFloat32Array(4, 2, 1.5, 4, 1, 2.5, 0.15, 0.6, 3)
+ground_textures = Array[Texture2D]([ExtResource("20_gt"), ExtResource("21_gt"), ExtResource("22_gt"), ExtResource("23_gt")])
+ground_tint = Color(0.68, 0.68, 0.6, 1)
+ground_saturation = 0.35
+ground_tile_size = 240.0
+ground_colors = PackedColorArray(0.2, 0.222, 0.158, 1, 0.222, 0.238, 0.164, 1, 0.183, 0.212, 0.162, 1, 0.226, 0.207, 0.152, 1, 0.2, 0.198, 0.158, 1)
+clutter_density = 0.2
+earth_color = Color(0.17, 0.135, 0.1, 1)
+backdrop_color = Color(0.055, 0.065, 0.06, 1)

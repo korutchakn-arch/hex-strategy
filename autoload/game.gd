@@ -7,16 +7,26 @@ signal scene_changed(scene_path: String)
 signal world_started
 signal battle_started(battle: Battle)
 signal battle_finished(result: Dictionary)
+## Новый игровой день (WorldTick): сюда подпишутся доход, усталость, нейтралы.
+signal day_started(day: int)
+## Последний день партии закончился.
+signal match_finished
 
 const MAIN_MENU_SCENE := "res://scenes/main_menu/main_menu.tscn"
 const WORLD_MAP_SCENE := "res://scenes/world_map/world_map.tscn"
 const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
 const SAVE_PATH := "user://savegame.save"
+## Длина партии в игровых сутках (позже задаётся в лобби).
+const MATCH_DAYS := 7
 
 ## Seed текущей партии: от него строится карта и всё случайное в мире.
 var world_seed: int = 0
-## Состояние мира. Пока null: WorldMap, Squad, Castle появятся позже.
+## Состояние мира. Пока null: Squad, Castle появятся позже.
 var world_state = null
+## Карта мира текущей партии (строится WorldMapGenerator из world_seed).
+var world_map: WorldMap = null
+## Игровые часы партии: день, чей ход и сколько часов осталось.
+var clock: GameClock = null
 ## Текущий бой или null, если боя нет.
 var current_battle: Battle = null
 ## Куда вернуться после боя.
@@ -40,18 +50,48 @@ func go_to_main_menu() -> void:
 # --- Карта мира -------------------------------------------------------------
 
 func start_new_game(seed_value: int = -1) -> void:
-	world_seed = seed_value if seed_value >= 0 else randi()
-	world_state = null  # TODO: WorldMapGenerator.generate(world_seed)
+	new_world(seed_value)
 	world_started.emit()
 	goto_scene(WORLD_MAP_SCENE)
+
+
+## Создаёт карту мира по seed (-1 = случайный) без смены сцены.
+func new_world(seed_value: int = -1) -> WorldMap:
+	world_seed = seed_value if seed_value >= 0 else randi()
+	world_map = WorldMapGenerator.generate(world_seed)
+	clock = GameClock.new(world_map.start_regions.size(), MATCH_DAYS)
+	world_state = null  # TODO: Squad, Castle и остальное состояние мира.
+	return world_map
+
+
+## Закончить ход активного игрока. Единая точка, чтобы сигналы о новом дне
+## и конце партии шли из одного места.
+func end_turn() -> ClockRules.TurnEnd:
+	var result := ClockRules.end_turn(clock)
+	match result:
+		ClockRules.TurnEnd.NEW_DAY:
+			# TODO: WorldTick: доход с объектов, восстановление усталости, нейтралы.
+			day_started.emit(clock.day)
+		ClockRules.TurnEnd.GAME_OVER:
+			match_finished.emit()
+	return result
 
 
 # --- Бой ----------------------------------------------------------------------
 
 ## Временный вход из меню: тестовый бой без лобби и карты мира.
-func start_test_battle(seed_value: int = -1) -> void:
+## terrain_id — ландшафт, под который генерируется арена (пока только "forest").
+func start_test_battle(seed_value: int = -1, terrain_id: String = BattlefieldDefs.DEFAULT_TERRAIN) -> void:
 	var battle_seed := seed_value if seed_value >= 0 else randi()
-	start_battle(BattleSetup.create_test_battle(battle_seed), MAIN_MENU_SCENE)
+	start_battle(BattleSetup.create_test_battle(battle_seed, terrain_id), MAIN_MENU_SCENE)
+
+
+## Бой на клетке мировой карты: арена строится по ландшафту этой клетки.
+## terrain_id — id биома региона (BiomeDef.id: "forest", "swamp", ...).
+func start_battle_on_terrain(terrain_id: String, return_scene: String = WORLD_MAP_SCENE,
+		seed_value: int = -1) -> void:
+	var battle_seed := seed_value if seed_value >= 0 else randi()
+	start_battle(BattleSetup.create_battle(battle_seed, terrain_id), return_scene)
 
 
 ## Общий вход в бой: состояние боя уже создано правилами.

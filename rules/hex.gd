@@ -72,11 +72,43 @@ static func in_bounds(c: Vector2i, radius: int, center: Vector2i = Vector2i.ZERO
 	return distance(c, center) <= radius
 
 
+## Прямоугольное поле width x height в «смещённых» координатах (нечётные ряды
+## сдвинуты вправо на полклетки), переведённое в осевые (q, r). Так выглядит
+## арена боя: ровный прямоугольник, как в Battle Brothers (32 x 32).
+static func cells_in_rect(width: int, height: int) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for row in height:
+		for col in width:
+			result.append(offset_to_axial(Vector2i(col, row)))
+	return result
+
+
+## Смещённые координаты (столбец, ряд) -> осевые (q, r).
+static func offset_to_axial(o: Vector2i) -> Vector2i:
+	@warning_ignore("integer_division")
+	return Vector2i(o.x - (o.y - (o.y & 1)) / 2, o.y)
+
+
+## Осевые (q, r) -> смещённые (столбец, ряд).
+static func axial_to_offset(c: Vector2i) -> Vector2i:
+	@warning_ignore("integer_division")
+	return Vector2i(c.x + (c.y - (c.y & 1)) / 2, c.y)
+
+
+## Принадлежит ли клетка полю. area — либо радиус шестиугольного поля (int),
+## либо множество клеток поля (Dictionary: Vector2i -> true).
+static func in_area(c: Vector2i, area) -> bool:
+	if area is Dictionary:
+		return area.has(c)
+	return in_bounds(c, int(area))
+
+
 ## Достижимые пустые клетки на расстоянии не больше max_steps с обходом blocked.
+## area — радиус поля или множество его клеток (см. in_area).
 ## Возвращает Dictionary: Vector2i -> int (длина пути), без стартовой клетки.
-static func reachable(start: Vector2i, max_steps: int, radius: int, blocked: Dictionary) -> Dictionary:
+static func reachable(start: Vector2i, max_steps: int, area, blocked: Dictionary) -> Dictionary:
 	var costs: Dictionary = {}
-	if max_steps <= 0 or not in_bounds(start, radius):
+	if max_steps <= 0 or not in_area(start, area):
 		return costs
 	var frontier: Array[Vector2i] = [start]
 	var visited: Dictionary = {start: 0}
@@ -88,7 +120,7 @@ static func reachable(start: Vector2i, max_steps: int, radius: int, blocked: Dic
 		if step_cost >= max_steps:
 			continue
 		for n in neighbors(current):
-			if not in_bounds(n, radius) or blocked.has(n) or visited.has(n):
+			if not in_area(n, area) or blocked.has(n) or visited.has(n):
 				continue
 			var next_cost := step_cost + 1
 			visited[n] = next_cost
@@ -99,10 +131,10 @@ static func reachable(start: Vector2i, max_steps: int, radius: int, blocked: Dic
 
 ## Кратчайший путь от start до goal (включая goal, без start) с обходом blocked.
 ## Если allow_occupied_goal == true, goal может быть занят (для подхода к врагу).
-static func path(start: Vector2i, goal: Vector2i, radius: int, blocked: Dictionary,
+static func path(start: Vector2i, goal: Vector2i, area, blocked: Dictionary,
 		allow_occupied_goal: bool = false) -> Array[Vector2i]:
 	var empty: Array[Vector2i] = []
-	if start == goal or not in_bounds(start, radius) or not in_bounds(goal, radius):
+	if start == goal or not in_area(start, area) or not in_area(goal, area):
 		return empty
 	if not allow_occupied_goal and blocked.has(goal):
 		return empty
@@ -118,7 +150,7 @@ static func path(start: Vector2i, goal: Vector2i, radius: int, blocked: Dictiona
 			found = true
 			break
 		for n in neighbors(current):
-			if not in_bounds(n, radius) or came_from.has(n):
+			if not in_area(n, area) or came_from.has(n):
 				continue
 			if blocked.has(n) and not (allow_occupied_goal and n == goal):
 				continue
@@ -134,4 +166,22 @@ static func path(start: Vector2i, goal: Vector2i, radius: int, blocked: Dictiona
 		result.append(step)
 		step = came_from[step]
 	result.reverse()
+	return result
+
+
+## Клетки прямой линии от a до b включительно (по статье Red Blob Games, «Line drawing»).
+## Небольшой сдвиг убирает неоднозначность, когда линия идёт ровно по ребру.
+static func line(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
+	var n := distance(a, b)
+	var result: Array[Vector2i] = []
+	if n == 0:
+		result.append(a)
+		return result
+	var aq := float(a.x) + 1e-6
+	var ar := float(a.y) + 1e-6
+	var bq := float(b.x) + 1e-6
+	var br := float(b.y) + 1e-6
+	for i in n + 1:
+		var t := float(i) / n
+		result.append(round_axial(lerpf(aq, bq, t), lerpf(ar, br, t)))
 	return result

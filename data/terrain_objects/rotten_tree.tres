@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="TerrainObjectDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/terrain_object_def.gd" id="1_def"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Trees/Tree_1.png" id="2_ah338"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Trees/Tree_2.png" id="3_5s274"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Trees/Tree_19.png" id="4_turld"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Trees/Tree_20.png" id="5_i1egx"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Trees/Tree_21.png" id="6_f00uh"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Trees/Tree_22.png" id="7_4ajdu"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Trees/Tree_6.png" id="8_vb2bs"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Trees/Tree_7.png" id="9_qt63a"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Trees/Tree_12.png" id="10_vk2yq"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Trees/Tree_13.png" id="11_b0imy"]
+
+[resource]
+script = ExtResource("1_def")
+id = "rotten_tree"
+display_name = "Гнилое дерево"
+blocks_movement = true
+blocks_sight = true
+look = "rotten_tree"
+description = "Кривой ствол в трухе и лишайнике, редкая бурая листва. Не пройти."
+sprites = Array[Texture2D]([ExtResource("2_ah338"), ExtResource("3_5s274"), ExtResource("4_turld"), ExtResource("5_i1egx"), ExtResource("6_f00uh"), ExtResource("7_4ajdu"), ExtResource("8_vb2bs"), ExtResource("9_qt63a"), ExtResource("10_vk2yq"), ExtResource("11_b0imy")])
+sprite_height = 210.0
+sprite_anchor = Vector2(0.46, 0.9)
+sprite_tint = Color(0.7, 0.72, 0.62, 1)
+sprite_saturation = 0.45

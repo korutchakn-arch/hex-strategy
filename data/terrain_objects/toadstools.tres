@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="TerrainObjectDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/terrain_object_def.gd" id="1_def"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Flora/Mushrooms_1.png" id="2_bwoq0"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Flora/Mushrooms_2.png" id="3_r6lsj"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Flora/Mushrooms_3.png" id="4_f7pbh"]
+
+[resource]
+script = ExtResource("1_def")
+id = "toadstools"
+display_name = "Поганки"
+look = "toadstools"
+description = "Бледные грибы на гнилой земле. Можно встать и пройти."
+sprites = Array[Texture2D]([ExtResource("2_bwoq0"), ExtResource("3_r6lsj"), ExtResource("4_f7pbh")])
+sprite_scale = 1.1
+sprite_anchor = Vector2(0.5, 0.7)
+sprite_tint = Color(0.85, 0.8, 0.75, 1)
+sprite_saturation = 0.55

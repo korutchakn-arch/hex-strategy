@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="MapObjectDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://data/defs/map_object_def.gd" id="1_def"]
+[ext_resource type="Texture2D" path="res://assets/dark_fantasy/icon_camp.png" id="2_icon"]
+
+[resource]
+script = ExtResource("1_def")
+id = "camp"
+display_name = "Лагерь"
+category = 2
+icon = ExtResource("2_icon")
+allowed_biomes = PackedStringArray("forest", "plains", "swamp")
+description = "Отдых и лечение отряда."

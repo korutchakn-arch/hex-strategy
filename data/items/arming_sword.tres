@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/item_def.gd" id="1_x670p"]
+
+[resource]
+script = ExtResource("1_x670p")
+id = "arming_sword"
+display_name = "Одноручный меч"
+weapon_type = "sword"
+look = "arming_sword"
+color = Color(0.62, 0.64, 0.68, 1)
+trim_color = Color(0.36, 0.24, 0.15, 1)
+description = "Прямой обоюдоострый клинок с крестовиной."
+sprite_front = "res://assets/Characters Vol 1/Male_Footman/Footman_Sword"
+sprite_back = "res://assets/Characters Vol 1/Male_Footman/Footman_Back2"
