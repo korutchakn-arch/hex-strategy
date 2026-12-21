@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/item_def.gd" id="1_j4ttj"]
+
+[resource]
+script = ExtResource("1_j4ttj")
+id = "cracked_shield"
+display_name = "Треснувший щит"
+slot = 3
+look = "cracked_shield"
+color = Color(0.36, 0.28, 0.2, 1)
+trim_color = Color(0.46, 0.3, 0.2, 1)
+shows_side_color = true
+description = "Старый каплевидный щит с трещиной через всё поле."

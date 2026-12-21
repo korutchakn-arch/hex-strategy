@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="TerrainObjectDef" format=3]
+
+[ext_resource type="Script" path="res://data/defs/terrain_object_def.gd" id="1_def"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Cliffs_Moss/Cliff_Rocks_1.png" id="2_1wp6p"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Cliffs_Moss/Cliff_Rocks_2.png" id="3_ulkrh"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Cliffs_Moss/Cliff_Rocks_4.png" id="4_gcr6a"]
+[ext_resource type="Texture2D" path="res://assets/Nature Pack Vol 1/Cliffs_Moss/Cliff_Rocks_5.png" id="5_0ln6c"]
+
+[resource]
+script = ExtResource("1_def")
+id = "mossy_stones"
+display_name = "Замшелые камни"
+look = "mossy_stones"
+description = "Мелкие камни во мху. Можно встать и пройти."
+sprites = Array[Texture2D]([ExtResource("2_1wp6p"), ExtResource("3_ulkrh"), ExtResource("4_gcr6a"), ExtResource("5_0ln6c")])
+sprite_scale = 0.85
+sprite_anchor = Vector2(0.5, 0.6)
+sprite_tint = Color(0.7, 0.72, 0.62, 1)
+sprite_saturation = 0.55

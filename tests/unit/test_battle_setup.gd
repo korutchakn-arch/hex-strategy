@@ -14,7 +14,7 @@ func test_units_inside_field_and_not_overlapping() -> void:
 	var battle := BattleSetup.create_test_battle(42)
 	var taken := {}
 	for unit in battle.all_units():
-		assert_true(Hex.distance(unit.coord, Vector2i.ZERO) <= battle.radius,
+		assert_true(battle.has_cell(unit.coord),
 			"%s вне поля" % unit.coord)
 		assert_false(taken.has(unit.coord), "%s занята дважды" % unit.coord)
 		taken[unit.coord] = true

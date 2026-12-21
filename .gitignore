@@ -1,3 +1,8 @@
 .godot/
 *.import
 export_presets.cfg
+
+# Платные паки PVGames: лицензия запрещает публиковать их файлы.
+# Положите их сюда вручную (см. README, раздел «Ассеты»).
+assets/Characters Vol 1/
+assets/Nature Pack Vol 1/
