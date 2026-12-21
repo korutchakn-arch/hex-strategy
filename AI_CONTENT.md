@@ -14,7 +14,7 @@
 |---|---|---|---|---|
 | Музыка главного меню | `assets/music/main_menu_theme.ogg` | `tools/make_menu_music.py` (синтез) | `scenes/main_menu/main_menu.gd` | Положить трек с тем же именем или поменять путь в `main_menu.gd` |
 | Значки объектов карты мира (замок, город, шахты, лесопилка, башня, лагерь, руины, кладбище) | `assets/dark_fantasy/icon_*.png` | `tools/make_dark_fantasy_art.py` | `data/map_objects/*.tres` | Поменять текстуру в `.tres` объекта |
-| Фишка отряда на карте мира | `assets/dark_fantasy/squad.png` | `tools/make_dark_fantasy_art.py` | `scenes/world_map/squad_view.gd` | Поменять путь в `squad_view.gd` |
+| Запасная фишка отряда на карте мира (всадник). С паком персонажей отряд показан мечником PVGames | `assets/dark_fantasy/squad.png` | `tools/make_dark_fantasy_art.py` | `scenes/world_map/squad_view.gd` (`FALLBACK_TEX`) | С паком не показывается |
 | Тростник, надгробия и кости на карте мира | `assets/dark_fantasy/reeds_*.png`, `tombstone_*.png`, `bones.png` | `tools/make_dark_fantasy_art.py` | `scenes/world_map/things_view.gd` (имена с `df:` в `DECOR`) | Заменить имена `df:...` в `DECOR` на картинки пака |
 | Запасной декор карты мира (ели, деревья, камни, горы, скалы, трава): включается, только если нет Nature Pack | остальные `assets/dark_fantasy/*.png` | `tools/make_dark_fantasy_art.py` | `scenes/world_map/things_view.gd` | С паком не показывается; можно удалить вместе с запасной веткой кода |
 

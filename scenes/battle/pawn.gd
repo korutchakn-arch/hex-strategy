@@ -60,28 +60,8 @@ func setup(for_unit: Unit, side_color: Color, face_dir: float) -> void:
 		set_process(false)
 
 
-## Части пака на бойце снизу вверх: то, что за спиной, тело, доспех, лицо,
-## волосы (если шлем их не закрывает), шлем, щит, оружие.
 func _sprite_parts() -> PackedStringArray:
-	var eq := unit.equipment
-	var parts := PackedStringArray()
-	var head := eq.item_in(ItemDef.Slot.HEAD)
-	for slot in [ItemDef.Slot.OFF_HAND, ItemDef.Slot.MAIN_HAND]:
-		var item := eq.item_in(slot)
-		if item != null and item.sprite_back != "":
-			parts.append(item.sprite_back)
-	parts.append_array(unit.def.sprite_body)
-	var armor := eq.item_in(ItemDef.Slot.BODY)
-	if armor != null and armor.sprite_front != "":
-		parts.append(armor.sprite_front)
-	parts.append_array(unit.def.sprite_face)
-	if unit.def.sprite_hair != "" and (head == null or not head.hides_hair):
-		parts.append(unit.def.sprite_hair)
-	for slot in [ItemDef.Slot.HEAD, ItemDef.Slot.OFF_HAND, ItemDef.Slot.MAIN_HAND]:
-		var item := eq.item_in(slot)
-		if item != null and item.sprite_front != "":
-			parts.append(item.sprite_front)
-	return parts
+	return CharacterSheet.parts_for(unit)
 
 
 func _process(delta: float) -> void:

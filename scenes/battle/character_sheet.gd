@@ -85,6 +85,33 @@ static func dir_from_vector(v: Vector2) -> int:
 	return [Dir.E, Dir.SE, Dir.S, Dir.SW, Dir.W, Dir.NW, Dir.N, Dir.NE][sector]
 
 
+## Части пака на бойце снизу вверх: то, что за спиной, тело, доспех, лицо,
+## волосы (если шлем их не закрывает), шлем, щит, оружие.
+## Пусто, если у бойца нет спрайта (UnitDef.sprite_body).
+static func parts_for(unit: Unit) -> PackedStringArray:
+	var parts := PackedStringArray()
+	if unit.def.sprite_body.is_empty():
+		return parts
+	var eq := unit.equipment
+	var head := eq.item_in(ItemDef.Slot.HEAD)
+	for slot in [ItemDef.Slot.OFF_HAND, ItemDef.Slot.MAIN_HAND]:
+		var item := eq.item_in(slot)
+		if item != null and item.sprite_back != "":
+			parts.append(item.sprite_back)
+	parts.append_array(unit.def.sprite_body)
+	var armor := eq.item_in(ItemDef.Slot.BODY)
+	if armor != null and armor.sprite_front != "":
+		parts.append(armor.sprite_front)
+	parts.append_array(unit.def.sprite_face)
+	if unit.def.sprite_hair != "" and (head == null or not head.hides_hair):
+		parts.append(unit.def.sprite_hair)
+	for slot in [ItemDef.Slot.HEAD, ItemDef.Slot.OFF_HAND, ItemDef.Slot.MAIN_HAND]:
+		var item := eq.item_in(slot)
+		if item != null and item.sprite_front != "":
+			parts.append(item.sprite_front)
+	return parts
+
+
 ## Склеивает атласы частей (папки частей пака, снизу вверх) в одну текстуру.
 ## Нет атласа у части — она пропускается с предупреждением.
 static func build(part_dirs: PackedStringArray) -> Texture2D:
