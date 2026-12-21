@@ -20,6 +20,16 @@
 
 Значок проекта `icon.svg` тоже временный.
 
+## Правки купленных ассетов
+
+Это не сгенерированные картинки, а попиксельная правка нарисованного людьми
+пака скриптом (без генеративных моделей). Перед релизом стоит показать
+художнику: возможно, он захочет нарисовать дневную версию и огни вручную.
+
+| Что | Где лежит | Чем сделано | Где используется | Как заменить |
+|---|---|---|---|---|
+| Дневной замок (огни в окнах и факелы погашены) и слой огней для ночи | `assets/Castle/Castle_Human_day.png`, `assets/Castle/Castle_Human_lights.png` (не в репозитории, как и исходник) | `tools/make_castle_day.py` из `Castle_Human.png` | `data/map_objects/main_castle.tres` (`map_art_path`, `map_art_lights_path`) | Положить нарисованные художником файлы с теми же именами |
+
 ## Рисуется кодом (без файлов)
 
 | Что | Где код | Как заменить |
@@ -30,6 +40,7 @@
 | Валежник и трухлявый пень на арене | `scenes/battle/terrain_object_view.gd` (`_draw_branches`, `_draw_stump`), данные в `data/terrain_objects/fallen_branches.tres`, `rotten_stump.tres` | Заполнить `sprites` в `.tres` |
 | Запасная отрисовка деревьев, валунов, камней, травы и поганок, если у объекта нет спрайтов | `scenes/battle/terrain_object_view.gd` (`_draw_tree`, `_draw_boulder` и др.) | Сейчас все эти объекты уже со спрайтами из пака, код срабатывает только как запасной |
 | Кочки травы на клетках арены | `scenes/battle/board_view.gd` (`_draw_tufts`) | Декали из пака |
+| Смена суток на карте мира: цвет света по часам, тёплый свет вокруг отряда и замка ночью | `scenes/world_map/day_cycle.gd`, `night.gdshader`, `night_view.gd` | Это эффект освещения, а не ассет: заменять не обязательно, можно подстроить цвета в `DayCycle.KEYS` |
 | Земля карты мира (цвета биомов, шум) | `scenes/world_map/ground.gdshader`, `ground_view.gd` | Включить `use_textures` и подставить текстуры биомов |
 
 Скрипты `tools/make_dark_fantasy_art.py` и `tools/make_menu_music.py` после

@@ -9,6 +9,10 @@ const PLAYER := 0
 const FOG_UPDATE_INTERVAL := 0.1
 const SquadView := preload("res://scenes/world_map/squad_view.gd")
 const ClockPanel := preload("res://scenes/world_map/clock_panel.gd")
+const NightView := preload("res://scenes/world_map/night_view.gd")
+## Как быстро свет догоняет время на часах (в секундах до ~63%): смена
+## хода перескакивает с вечера на утро, свет при этом меняется плавно.
+const LIGHT_SMOOTH_TIME := 0.6
 ## Сколько игровых минут проходит за секунду на экране при скорости ×1.
 ## Сутки хода на ×1 длятся 12 секунд.
 const GAME_MINUTES_PER_SECOND := 120.0
@@ -43,6 +47,10 @@ var _preview_later: Line2D
 var _path_later: Line2D
 var _banner: Label
 var _game_over: PanelContainer
+var _night: Node2D
+var _lights: Node2D
+## Текущий свет на экране (догоняет время на часах).
+var _ambient := Color.WHITE
 
 
 func _ready() -> void:
@@ -52,6 +60,7 @@ func _ready() -> void:
 	fog_check.toggled.connect(func(on: bool) -> void: fog.visible = on)
 	menu_button.pressed.connect(Game.go_to_main_menu)
 	_build_clock_ui()
+	_build_day_cycle()
 	# Запуск сцены напрямую (F6) без главного меню: карта создаётся тут.
 	_show_map(Game.world_map if Game.world_map else Game.new_world())
 
@@ -62,6 +71,9 @@ func _show_map(new_map: WorldMap) -> void:
 		Game.clock = GameClock.new(map.start_regions.size(), Game.MATCH_DAYS)
 	ground.set_map(map)
 	things.set_map(map)
+	_night.set_map(map)
+	_night.set_lights(things.light_points)
+	_ambient = DayCycle.ambient(Game.clock.time_of_day_minutes())
 	var noise: Texture2D = (ground.get_node("Terrain").material as ShaderMaterial).get_shader_parameter("detail_noise")
 	fog.set_map(map, ground.height_texture, noise)
 	for v in _squad_views:
@@ -134,6 +146,32 @@ func _process(delta: float) -> void:
 		fog.update_view(squad)
 		_update_path_line(squad)
 		_update_preview(squad)
+	_update_light(delta, squad)
+
+
+# --- Смена суток ---------------------------------------------------------------
+
+## Слои света между постройками и туманом: затемнение ночи, затем огни.
+## Туман остаётся сверху, чтобы огни в неразведанной земле не светились.
+func _build_day_cycle() -> void:
+	_night = NightView.new()
+	_night.name = "Night"
+	add_child(_night)
+	move_child(_night, fog.get_index())
+	_lights = Node2D.new()
+	_lights.name = "Lights"
+	add_child(_lights)
+	move_child(_lights, fog.get_index())
+	things.lights_layer = _lights
+
+
+func _update_light(delta: float, squad: Squad) -> void:
+	var target := DayCycle.ambient(Game.clock.time_of_day_minutes())
+	_ambient = _ambient.lerp(target, 1.0 - exp(-delta / LIGHT_SMOOTH_TIME))
+	var night := DayCycle.night_amount(_ambient)
+	_night.set_light(_ambient, night, squad.position if squad else Vector2(-99999, -99999))
+	_lights.modulate.a = night
+	_lights.visible = night > 0.001
 
 
 # --- Игровые часы ---------------------------------------------------------------
