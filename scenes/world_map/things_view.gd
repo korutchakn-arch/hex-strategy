@@ -67,6 +67,9 @@ var map: WorldMap
 var _textures := {}
 var _pack_material: ShaderMaterial
 var _has_pack := false
+## Места больших построек на экране: [центр, полуось x, полуось y].
+## Там декор не ставится, чтобы трава и деревья не лезли на постройку.
+var _clear_zones: Array = []
 
 
 func set_map(world_map: WorldMap) -> void:
@@ -82,10 +85,44 @@ func set_map(world_map: WorldMap) -> void:
 	for child in get_children():
 		if child is Sprite2D:
 			child.queue_free()
+	_clear_zones.clear()
+	for o in map.objects:
+		if _has_art(o.def):
+			var half := o.def.map_art_width * 0.62
+			_clear_zones.append([Iso.to_screen(o.position) + Vector2(0, -10), half, half * 0.57])
 	for r in map.regions:
 		_scatter_decor(r)
 	for o in map.objects:
-		_add_sprite(o.position, o.def.icon, OBJECT_SCALE, Color.WHITE, 4.0)
+		if _has_art(o.def):
+			_add_art(o)
+		else:
+			_add_sprite(o.position, o.def.icon, OBJECT_SCALE, Color.WHITE, 4.0)
+
+
+static func _has_art(def: MapObjectDef) -> bool:
+	return def.map_art_path != "" and ResourceLoader.exists(def.map_art_path)
+
+
+func _add_art(o: MapObject) -> void:
+	var tex: Texture2D = load(o.def.map_art_path)
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.centered = false
+	s.offset = Vector2(-tex.get_width() * 0.5, -tex.get_height() * o.def.map_art_anchor)
+	var k := o.def.map_art_width / tex.get_width()
+	s.scale = Vector2(k, k)
+	s.modulate = Color(0.92, 0.92, 0.92)
+	s.position = Iso.to_screen(o.position)
+	add_child(s)
+
+
+func _in_clear_zone(map_pos: Vector2) -> bool:
+	var p := Iso.to_screen(map_pos)
+	for z: Array in _clear_zones:
+		var d: Vector2 = p - z[0]
+		if (d.x / z[1]) ** 2 + (d.y / z[2]) ** 2 < 1.0:
+			return true
+	return false
 
 
 func _add_sprite(map_pos: Vector2, tex: Texture2D, scale_value: float, tint: Color,
@@ -130,6 +167,8 @@ func _scatter_decor(r: MapRegion) -> void:
 				if not Geometry2D.is_point_in_polygon(p, inner):
 					continue
 				if has_object and p.distance_to(r.center) < 40.0:
+					continue
+				if _in_clear_zone(p):
 					continue
 				var shade := rng.randf_range(0.85, 1.0)
 				var size_jitter := rng.randf_range(0.85, 1.15)

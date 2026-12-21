@@ -83,6 +83,11 @@ Pack Vol. I (`assets/Nature Pack Vol 1/`) куплены и по лицензи�
 из своей копии паков (для бойцов нужны и готовые `battle_atlas.png`, см.
 `tools/build_character_atlas.gd`). Без них поле боя не загрузится.
 
+Картинка главного замка `assets/Castle/Castle_Human.png` собрана из пака
+Medieval Buildings Vol 1 и тоже не публикуется. Если файла нет, на карте
+остаётся значок замка. Путь и размер на экране задаются в
+`data/map_objects/main_castle.tres` (`map_art_path`, `map_art_width`).
+
 ## Тесты (GUT)
 
 1. AssetLib (вкладка сверху в редакторе) → поиск «GUT» → Download → Install.

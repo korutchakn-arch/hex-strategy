@@ -15,6 +15,13 @@ enum Category {
 @export var category: Category = Category.USABLE
 ## Иконка на карте мира.
 @export var icon: Texture2D
+## Большая картинка постройки вместо иконки (путь строкой: файл может
+## лежать в платном паке и отсутствовать в репозитории, тогда берётся icon).
+@export_file("*.png") var map_art_path: String = ""
+## Ширина картинки на экране в пикселях (при приближении ×1).
+@export var map_art_width: float = 236.0
+## На какой доле высоты картинки (сверху) находится точка на земле.
+@export_range(0.0, 1.0) var map_art_anchor: float = 0.74
 ## В каких биомах может стоять (id биомов). Пусто = на любой суше.
 @export var allowed_biomes: PackedStringArray = []
 ## Подсказка в интерфейсе.
