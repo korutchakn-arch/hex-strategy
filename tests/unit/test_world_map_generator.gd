@@ -120,3 +120,12 @@ func test_neutral_objects_are_placed() -> void:
 		if map.region(o.region_id).zone == -1:
 			neutral += 1
 	assert_gte(neutral, settings.neutral_object_count)
+
+
+func test_main_castle_stands_on_land() -> void:
+	for s in [1, 2, 3, 5, 8, 13, 21, 34, 12345]:
+		var map := WorldMapGenerator.generate(s)
+		for o in map.objects:
+			if o.def.id == "main_castle":
+				assert_true(WorldMapGenerator.is_land_around(map, o.position, WorldMapGenerator.CASTLE_LAND_RADIUS),
+					"seed %d: под главным замком вода" % s)

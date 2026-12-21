@@ -33,6 +33,10 @@ const NEUTRAL_OBJECTS: Array[MapObjectDef] = [
 
 ## Биомы, в которых можно поставить старт игрока.
 const START_BIOMES := ["plains", "forest"]
+## Радиус суши (в единицах карты) вокруг центра стартового региона: под
+## картинкой главного замка не должно быть воды. Картинка замка на экране
+## около 240 px в ширину, это примерно круг радиусом 105 единиц карты.
+const CASTLE_LAND_RADIUS := 110.0
 
 
 static func generate(map_seed: int, settings: MapGenSettings = null) -> WorldMap:
@@ -234,9 +238,16 @@ static func land_distances(map: WorldMap, start: int) -> Dictionary:
 
 static func _place_starts(map: WorldMap, rng: RandomNumberGenerator, s: MapGenSettings) -> void:
 	var candidates: Array[int] = []
+	var near_water: Array[int] = []
 	for r in map.regions:
 		if r.on_mainland and r.biome.id in START_BIOMES and not _touches_ocean(map, r):
-			candidates.append(r.id)
+			if is_land_around(map, r.center, CASTLE_LAND_RADIUS):
+				candidates.append(r.id)
+			else:
+				near_water.append(r.id)
+	# Если сухих мест под замок не нашлось, берём хотя бы не у моря.
+	if candidates.size() < s.player_count:
+		candidates.append_array(near_water)
 	if candidates.is_empty():
 		for r in map.regions:
 			if r.on_mainland:
@@ -257,6 +268,17 @@ static func _place_starts(map: WorldMap, rng: RandomNumberGenerator, s: MapGenSe
 		starts.append(next)
 		maps.append(land_distances(map, next))
 	map.start_regions = PackedInt32Array(starts)
+
+
+## Вся ли земля в круге radius вокруг point (проверка по 3 кольцам из 16 точек).
+static func is_land_around(map: WorldMap, point: Vector2, radius: float) -> bool:
+	for ring in [0.4, 0.7, 1.0]:
+		for k in 16:
+			var a := TAU * k / 16.0
+			var r := map.region_at(point + Vector2(cos(a), sin(a)) * radius * ring)
+			if r == null or r.is_water():
+				return false
+	return true
 
 
 ## Кандидат с наибольшим минимальным расстоянием до уже выбранных.
