@@ -24,6 +24,7 @@ var _redo: Array[Dictionary] = []
 var _syncing := false  # true, пока поля заполняет код, а не человек
 var _dirty := false
 var _open_dialog: FileDialog
+var _sheet_from_json := false  # раскладку дал .json рядом с листом
 
 var view: PreviewView
 var grid: FrameGrid
@@ -737,10 +738,17 @@ func set_layer_files(layer: String, paths: Array) -> void:
 ## У листа тела узнаём раскладку по размеру, остальные слои сверяем с телом.
 func _check_body_sheet(layer: String, textures: Array) -> void:
 	var size: Vector2i = textures[0].get_size()
-	if layer == "body":
+	if layer == "body" and _apply_sheet_json(preset.layers["body"]["paths"][0]):
+		_sheet_from_json = true
+		layout_menu.select(SheetLayouts.LIST.size())
+		_layout_changed()
+		if size != preset.frame_size * Vector2i(preset.hframes, preset.vframes):
+			say("Разметка в .json не подходит к листу %d x %d." % [size.x, size.y], true)
+	elif layer == "body":
 		var found := SheetLayouts.detect(size)
-		if found >= 0 and size != Vector2i(preset.hframes, preset.vframes) * preset.frame_size:
+		if found >= 0 and (_sheet_from_json or size != Vector2i(preset.hframes, preset.vframes) * preset.frame_size):
 			SheetLayouts.apply(found, preset)
+		_sheet_from_json = false
 		if found >= 0 and preset.hframes == SheetLayouts.LIST[found]["hframes"]:
 			layout_menu.select(found)
 		elif found < 0:
@@ -752,6 +760,22 @@ func _check_body_sheet(layer: String, textures: Array) -> void:
 		if not body.is_empty() and tex.get_size() != body[0].get_size():
 			say("Лист слоя «%s» другого размера, чем тело: %s и %s. Кадры не совпадут." % [
 				LAYER_NAMES[layer], tex.get_size(), body[0].get_size()], true)
+
+
+## Разметка кадров из .json рядом с листом тела (его пишет Weapon Forge).
+func _apply_sheet_json(path: String) -> bool:
+	var side := _full_path(path).get_basename() + ".json"
+	if not FileAccess.file_exists(side):
+		return false
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(side))
+	if not data is Dictionary or data.get("format") != "unit_preset":
+		return false
+	if not data.has_all(["frame_size", "anchor", "hframes", "vframes", "dir_order", "animations"]):
+		say("В %s нет разметки кадров, раскладка взята по размеру листа." % side.get_file(), true)
+		return false
+	preset.apply_sheet(data)
+	say("Лист тела загружен, раскладка кадров взята из %s." % side.get_file())
+	return true
 
 
 ## Лист размером с тело: часть PVGames. Иначе 8 направлений в ряд с рукоятью

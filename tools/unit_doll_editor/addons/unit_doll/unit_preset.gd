@@ -89,18 +89,30 @@ static func from_dict(d: Dictionary) -> UnitPreset:
 	var p := UnitPreset.new()
 	p.id = d["id"]
 	p.display_name = d["display_name"]
-	p.frame_size = Vector2i(d["frame_size"][0], d["frame_size"][1])
-	p.anchor = Vector2(d["anchor"][0], d["anchor"][1])
-	p.hframes = d["hframes"]
-	p.vframes = d["vframes"]
-	p.dir_order = PackedStringArray(d["dir_order"])
-	p.animations = d["animations"]
+	p.apply_sheet(d)
 	for layer: String in d["layers"]:
 		(p.layers.get_or_add(layer, {}) as Dictionary).merge(d["layers"][layer], true)
 	p.helmet_hides_hair = d["helmet_hides_hair"]
 	p.z_order.merge(d["z_index"], true)
 	p.sockets = d["sockets"]
 	return p
+
+
+## Берёт из словаря только раскладку листа тела: сетку, ноги, направления, кадры.
+## Анимации, которых в словаре нет, показывают первый кадр ходьбы.
+func apply_sheet(d: Dictionary) -> void:
+	d = _whole_numbers(d)
+	frame_size = Vector2i(d["frame_size"][0], d["frame_size"][1])
+	anchor = Vector2(d["anchor"][0], d["anchor"][1])
+	hframes = d["hframes"]
+	vframes = d["vframes"]
+	dir_order = PackedStringArray(d["dir_order"])
+	animations = d["animations"]
+	var walk: Dictionary = animations.get("walk", {})
+	var first: int = walk["blocks"][0][0] if walk.has("blocks") else 0
+	for anim in ANIMS:
+		(animations.get_or_add(anim, {}) as Dictionary).merge({
+			"blocks": [[first, 1]], "stride": hframes, "fps": 10, "loop": false, "pingpong": false})
 
 
 ## JSON хранит все числа дробными: возвращаем целым их тип.
