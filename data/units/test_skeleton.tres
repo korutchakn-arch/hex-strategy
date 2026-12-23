@@ -19,3 +19,4 @@ speed = 4
 vision = 4
 body = "skeleton"
 starting_equipment = Array[ExtResource("2_v8foh")]([ExtResource("3_3s8hk"), ExtResource("4_a3qw4"), ExtResource("5_x0a8a"), ExtResource("6_56b4q")])
+sprite_body = PackedStringArray("res://assets/Lords Of Pain/enemy/skeleton")
