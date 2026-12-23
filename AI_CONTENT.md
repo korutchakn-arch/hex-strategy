@@ -4,7 +4,8 @@
 картинки и звук, которые нарисовал или синтезировал скрипт, написанный ИИ, и то,
 что рисуется прямо в коде. Перед релизом всё из списка нужно заменить настоящими
 ассетами. Купленные паки PVGames (`assets/Characters Vol 1/`,
-`assets/Nature Pack Vol 1/`) сюда не входят: это лицензированный контент.
+`assets/Nature Pack Vol 1/`) и Lords Of Pain (`assets/Lords Of Pain/`) сюда не
+входят: это лицензированный контент.
 
 Если добавляете новый временный ассет, допишите его сюда.
 
@@ -24,7 +25,8 @@
 
 | Что | Где код | Как заменить |
 |---|---|---|
-| Скелеты в бою (тело, голова, руки) | `scenes/battle/pawn_looks.gd` (`draw_body`, `draw_head`, `draw_main_arm`) | Задать `sprite_body` в `data/units/test_skeleton.tres`, как у мечника |
+| Запасной рисунок скелета (тело, голова, руки): виден, только если нет атласа Lords Of Pain | `scenes/battle/pawn_looks.gd` (`draw_body`, `draw_head`, `draw_main_arm`) | С паком не показывается |
+| Стойка, удар и ранение скелета: рисунок из пака Lords Of Pain, но сами анимации составил скрипт из кадров ходьбы, он же осветлил кадры | `tools/build_lords_of_pain_atlas.gd` (`FRAMES`, `BRIGHTNESS`) | Взять `skeleton_default_idle` и `skeleton_default_attack` из полной версии пака; ранения там нет, его дорисовать |
 | Предметы без спрайта: треснувший щит, ржавый топор, ржавая шапель, рваная накидка | `scenes/battle/pawn_looks.gd` (`draw_item`), данные в `data/items/cracked_shield.tres`, `rusty_axe.tres`, `rusty_kettle_hat.tres`, `tattered_tabard.tres` | Заполнить `sprite_front` / `sprite_back` в `.tres` |
 | Подставка под бойцом | `scenes/battle/pawn_looks.gd` (`draw_stand`) | Спрайт или оставить как элемент интерфейса |
 | Валежник и трухлявый пень на арене | `scenes/battle/terrain_object_view.gd` (`_draw_branches`, `_draw_stump`), данные в `data/terrain_objects/fallen_branches.tres`, `rotten_stump.tres` | Заполнить `sprites` в `.tres` |

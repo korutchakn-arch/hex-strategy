@@ -51,7 +51,8 @@
 кадров — в `scenes/battle/character_sheet.gd`. Новую часть или персонажа
 подготовить так:
 `godot --headless -s res://tools/build_character_atlas.gd -- "res://assets/Characters Vol 1/Male_Knight"`.
-Бойцы без `sprite_body` (скелеты) рисуются кодом, как раньше.
+Скелет — из демо Lords Of Pain (см. «Ассеты Lords Of Pain»). Боец без `sprite_body`
+или без файла атласа рисуется кодом, как раньше.
 Пак PVGames 2.5D Nature Pack Vol. I лежит в `assets/Nature Pack Vol 1/`: деревья,
 валуны, замшелые камни, сухая трава и грибы берутся оттуда. Файлы пака нельзя
 публиковать в открытом репозитории (лицензия запрещает распространение).
@@ -87,6 +88,19 @@ Pack Vol. I (`assets/Nature Pack Vol 1/`) куплены и по лицензи�
 Medieval Buildings Vol 1 и тоже не публикуется. Если файла нет, на карте
 остаётся значок замка. Путь и размер на экране задаются в
 `data/map_objects/main_castle.tres` (`map_art_path`, `map_art_width`).
+
+## Ассеты Lords Of Pain (не лежат в репозитории)
+
+Скелет в бою взят из бесплатного демо [Lords Of Pain](https://trevor-pupkin.itch.io/lords-of-pain)
+(Pupkin Assets). Лицензия: можно использовать и менять в коммерческих проектах,
+нельзя распространять файлы, даже изменённые. Поэтому `assets/Lords Of Pain/`
+в `.gitignore`. Автор пишет, что делает модели в Blender, а текстуры в Photoshop.
+
+После клонирования распакуйте содержимое архива в `assets/Lords Of Pain/` (чтобы
+получилось `assets/Lords Of Pain/enemy/skeleton/`) и соберите атлас:
+`godot --headless -s res://tools/build_lords_of_pain_atlas.gd`.
+Без этих файлов скелет рисуется кодом. В демо у скелета только ходьба и смерть:
+стойка, удар и ранение составлены из кадров ходьбы, оружия в руках нет.
 
 ## Тесты (GUT)
 
