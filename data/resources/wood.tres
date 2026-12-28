@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ResourceDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/defs/resource_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = "wood"
+display_name = "Дерево"
+genitive = "дерева"
+color = Color(0.66, 0.46, 0.27, 1)
+by_caravan = true

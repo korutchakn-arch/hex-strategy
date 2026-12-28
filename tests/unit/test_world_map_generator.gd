@@ -92,13 +92,15 @@ func test_starts_are_far_apart_and_in_own_zones() -> void:
 			assert_eq(map.region(map.start_regions[p]).zone, p)
 
 
-func test_key_objects_are_in_owner_zone() -> void:
+func test_key_objects_are_in_start_zones() -> void:
 	for s in SEEDS:
 		var map := WorldMapGenerator.generate(s)
 		for o in map.objects:
 			if o.def.category == MapObjectDef.Category.KEY:
-				assert_eq(map.region(o.region_id).zone, o.owner,
-					"seed %d: %s вне своей зоны" % [s, o.def.display_name])
+				var zone := map.region(o.region_id).zone
+				assert_gte(zone, 0, "seed %d: %s вне стартовой зоны" % [s, o.def.display_name])
+				# Свой с начала партии только замок, остальное нужно захватить.
+				assert_eq(o.owner, zone if o.def.id == "main_castle" else -1)
 
 
 func test_objects_stand_on_mainland_and_never_share_region() -> void:

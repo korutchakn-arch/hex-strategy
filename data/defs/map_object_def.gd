@@ -29,3 +29,13 @@ enum Category {
 @export var allowed_biomes: PackedStringArray = []
 ## Подсказка в интерфейсе.
 @export_multiline var description: String = ""
+
+@export_group("Захват и доход")
+## Можно ли захватить объект (компонент Ownable).
+@export var capturable: bool = false
+## Нейтральная охрана (компонент Garrison): с ней бой при захвате.
+## Пусто = охраны нет, объект берётся без боя.
+@export var guards: Array[UnitDef] = []
+## Доход владельца за сутки (компонент Income): id ресурса -> количество.
+@export var income: Dictionary[String, int] = {}
+@export_group("")

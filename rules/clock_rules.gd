@@ -38,6 +38,7 @@ static func advance_world(map: WorldMap, clock: GameClock, minutes: float) -> fl
 		for other in map.squads:
 			if other != squad and other.is_moving():
 				MovementRules.advance(map, other, used)
+		EconomyRules.advance_caravans(map, squad.owner, used)
 		spend(clock, used)
 		passed += used
 		budget -= step

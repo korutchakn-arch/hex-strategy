@@ -39,6 +39,11 @@ func _ready() -> void:
 	play_again_button.pressed.connect(_on_play_again_pressed)
 	menu_button.pressed.connect(_on_menu_pressed)
 	result_overlay.visible = false
+	if Game.battle_object != null:
+		# Бой за объект карты: «Новый бой» тут не нужен, выход ведёт на карту.
+		play_again_button.visible = false
+		menu_button.text = "На карту"
+		exit_button.text = "Отступить"
 
 	if battle == null:
 		info_label.text = "Нет активного боя"
@@ -360,8 +365,14 @@ func _show_result() -> void:
 			survivors += group.alive_units().size()
 	result_summary.text = "Раундов: %d\nВыжило бойцов у победителя: %d" % [
 		battle.round_number, survivors]
+	var object := Game.battle_object
+	if object != null:
+		result_summary.text += "\n%s" % (
+			"%s теперь ваш объект" % object.def.display_name if player_won
+			else "Отряд отходит к замку, день потерян")
+		exit_button.visible = false
 	result_overlay.visible = true
-	play_again_button.grab_focus()
+	(menu_button if object != null else play_again_button).grab_focus()
 
 
 func _draw() -> void:

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ResourceDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/defs/resource_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = "iron"
+display_name = "Железо"
+genitive = "железа"
+color = Color(0.62, 0.67, 0.74, 1)
+by_caravan = true

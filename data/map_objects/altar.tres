@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="MapObjectDef" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://data/defs/map_object_def.gd" id="1_def"]
+[ext_resource type="Texture2D" path="res://assets/dark_fantasy/icon_altar.png" id="2_icon"]
+[ext_resource type="Script" path="res://data/defs/unit_def.gd" id="3_unit"]
+[ext_resource type="Resource" path="res://data/units/guard_crypt_knight.tres" id="g_crypt_knight"]
+[ext_resource type="Resource" path="res://data/units/guard_cultist.tres" id="g_cultist"]
+
+[resource]
+script = ExtResource("1_def")
+id = "altar"
+display_name = "Алтарь"
+category = 0
+icon = ExtResource("2_icon")
+allowed_biomes = PackedStringArray("swamp", "wasteland", "hills")
+description = "Собирает эссенцию."
+capturable = true
+guards = Array[ExtResource("3_unit")]([ExtResource("g_cultist"), ExtResource("g_crypt_knight"), ExtResource("g_cultist"), ExtResource("g_cultist")])
+income = Dictionary[String, int]({"essence": 5})
