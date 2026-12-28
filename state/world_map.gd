@@ -8,6 +8,11 @@ var size: Vector2
 var regions: Array[MapRegion] = []
 var objects: Array[MapObject] = []
 var squads: Array[Squad] = []
+## Склад каждого игрока (индекс = номер игрока).
+var treasuries: Array[Treasury] = []
+## Караваны в пути и номер следующего.
+var caravans: Array[Caravan] = []
+var next_caravan_id: int = 0
 ## Туман войны каждого игрока (индекс = номер игрока).
 var fog: Array[FogOfWar] = []
 

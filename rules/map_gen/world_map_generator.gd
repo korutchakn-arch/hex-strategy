@@ -22,6 +22,7 @@ const BIOMES := {
 const MAIN_CASTLE := preload("res://data/map_objects/main_castle.tres")
 const LUMBER_MILL := preload("res://data/map_objects/lumber_mill.tres")
 const ORE_MINE := preload("res://data/map_objects/ore_mine.tres")
+const ALTAR := preload("res://data/map_objects/altar.tres")
 const CITY_STATE := preload("res://data/map_objects/city_state.tres")
 ## Объекты нейтральных зон: выбираются по очереди, если подходит биом.
 const NEUTRAL_OBJECTS: Array[MapObjectDef] = [
@@ -326,11 +327,11 @@ static func _place_objects(map: WorldMap, rng: RandomNumberGenerator, s: MapGenS
 		_add_object(map, MAIN_CASTLE, start, player, used)
 		# Одинаковые правила для всех игроков: ближайший подходящий регион
 		# своей зоны, поэтому ресурсы у стартов получаются равными.
-		for def in [LUMBER_MILL, ORE_MINE, CITY_STATE]:
+		# Добывающие объекты ничьи и под охраной: их нужно захватить.
+		for def in [LUMBER_MILL, ORE_MINE, ALTAR, CITY_STATE]:
 			var region_id := _nearest_free(map, start, def, player, used, 2)
 			if region_id >= 0:
-				var owner := player if def.category == MapObjectDef.Category.KEY else -1
-				_add_object(map, def, region_id, owner, used)
+				_add_object(map, def, region_id, -1, used)
 
 	var neutral: Array[int] = []
 	for r in map.regions:
@@ -407,21 +408,27 @@ static func _shuffle(list: Array[int], rng: RandomNumberGenerator) -> void:
 ## Отряд каждого игрока стоит в соседнем со своим замком регионе.
 static func _place_squads(map: WorldMap) -> void:
 	for player in map.start_regions.size():
-		var start := map.region(map.start_regions[player])
-		var spot := start
-		for n in start.neighbors:
-			var r := map.region(n)
-			if not r.is_water() and map.objects_in_region(n).is_empty():
-				spot = r
-				break
+		var spot := squad_spot(map, player)
 		var squad := Squad.new(map.squads.size(), player, spot)
 		# Смотрим от края карты к её центру.
 		squad.facing = (map.size * 0.5 - squad.position).normalized()
 		SquadSetup.add_starting_units(squad, map.seed_value)
 		map.squads.append(squad)
 		map.fog.append(FogOfWar.new(player, map.regions.size()))
+		map.treasuries.append(Treasury.new())
 	for player in map.fog.size():
 		VisionRules.update_fog(map, player)
+
+
+## Регион у замка игрока, где отряд появляется в начале и куда отходит
+## после поражения.
+static func squad_spot(map: WorldMap, player: int) -> MapRegion:
+	var start := map.region(map.start_regions[player])
+	for n in start.neighbors:
+		var r := map.region(n)
+		if not r.is_water() and map.objects_in_region(n).is_empty():
+			return r
+	return start
 
 
 # --- Проверка -----------------------------------------------------------------
@@ -442,11 +449,11 @@ static func validate(map: WorldMap, s: MapGenSettings = null) -> PackedStringArr
 		if not reach.has(o.region_id):
 			errors.append("%s в регионе %d недостижим" % [o.def.display_name, o.region_id])
 	for player in map.start_regions.size():
-		for def in [MAIN_CASTLE, LUMBER_MILL, ORE_MINE]:
+		for def in [MAIN_CASTLE, LUMBER_MILL, ORE_MINE, ALTAR]:
 			var found := false
 			for o in map.objects:
-				if o.def == def and o.owner == player:
+				if o.def == def and map.region(o.region_id).zone == player:
 					found = true
 			if not found:
-				errors.append("у игрока %d нет объекта %s" % [player, def.display_name])
+				errors.append("в зоне игрока %d нет объекта %s" % [player, def.display_name])
 	return errors

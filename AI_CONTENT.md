@@ -13,7 +13,9 @@
 | Что | Где лежит | Чем сделано | Где используется | Как заменить |
 |---|---|---|---|---|
 | Музыка главного меню | `assets/music/main_menu_theme.ogg` | `tools/make_menu_music.py` (синтез) | `scenes/main_menu/main_menu.gd` | Положить трек с тем же именем или поменять путь в `main_menu.gd` |
-| Значки объектов карты мира (замок, город, шахты, лесопилка, башня, лагерь, руины, кладбище) | `assets/dark_fantasy/icon_*.png` | `tools/make_dark_fantasy_art.py` | `data/map_objects/*.tres` | Поменять текстуру в `.tres` объекта |
+| Значки объектов карты мира (замок, город, шахты, лесопилка, башня, лагерь, руины, кладбище, алтарь) | `assets/dark_fantasy/icon_*.png` | `tools/make_dark_fantasy_art.py` | `data/map_objects/*.tres` | Поменять текстуру в `.tres` объекта |
+| Прототипы бойцов охраны: упырь, костяной страж, культист, склепный рыцарь | `assets/prototype/ghoul/`, `bone_guard/`, `cultist/`, `crypt_knight/` (`battle_atlas.png`) | `tools/make_prototype_units.py` | `data/units/guard_ghoul.tres`, `guard_bone_guard.tres`, `guard_cultist.tres`, `guard_crypt_knight.tres`: бой и карта мира | В `.tres` бойца указать в `sprite_body` папки частей настоящего персонажа и снять `placeholder_art` (подробно в README, «Прототипы охраны: как заменить») |
+| Прототип каравана (повозка с лошадью) | `assets/prototype/caravan/caravan.png` | `tools/make_prototype_units.py` | `scenes/world_map/caravan_view.gd` (`SHEET`) | Положить лист с тем же именем и раскладкой: 4 кадра x 8 направлений, кадр 160 x 160 |
 | Запасная фишка отряда на карте мира (всадник). С паком персонажей отряд показан мечником PVGames | `assets/dark_fantasy/squad.png` | `tools/make_dark_fantasy_art.py` | `scenes/world_map/squad_view.gd` (`FALLBACK_TEX`) | С паком не показывается |
 | Тростник, надгробия и кости на карте мира | `assets/dark_fantasy/reeds_*.png`, `tombstone_*.png`, `bones.png` | `tools/make_dark_fantasy_art.py` | `scenes/world_map/things_view.gd` (имена с `df:` в `DECOR`) | Заменить имена `df:...` в `DECOR` на картинки пака |
 | Запасной декор карты мира (ели, деревья, камни, горы, скалы, трава): включается, только если нет Nature Pack | остальные `assets/dark_fantasy/*.png` | `tools/make_dark_fantasy_art.py` | `scenes/world_map/things_view.gd` | С паком не показывается; можно удалить вместе с запасной веткой кода |
@@ -45,9 +47,11 @@
 | Подставка под бойцом | `scenes/battle/pawn_looks.gd` (`draw_stand`) | Спрайт или оставить как элемент интерфейса |
 | Валежник и трухлявый пень на арене | `scenes/battle/terrain_object_view.gd` (`_draw_branches`, `_draw_stump`), данные в `data/terrain_objects/fallen_branches.tres`, `rotten_stump.tres` | Заполнить `sprites` в `.tres` |
 | Запасная отрисовка деревьев, валунов, камней, травы и поганок, если у объекта нет спрайтов | `scenes/battle/terrain_object_view.gd` (`_draw_tree`, `_draw_boulder` и др.) | Сейчас все эти объекты уже со спрайтами из пака, код срабатывает только как запасной |
+| Флаг владельца у захваченного объекта | `scenes/world_map/object_marker.gd` (`_draw_flag`) | Спрайт флага |
+| Значки ресурсов (цветные ромбы) | `scenes/world_map/resource_bar.gd` (`Gem`) | Картинки ресурсов |
 | Кочки травы на клетках арены | `scenes/battle/board_view.gd` (`_draw_tufts`) | Декали из пака |
 | Смена суток на карте мира: цвет света по часам, тёплый свет вокруг отряда и замка ночью | `scenes/world_map/day_cycle.gd`, `night.gdshader`, `night_view.gd` | Это эффект освещения, а не ассет: заменять не обязательно, можно подстроить цвета в `DayCycle.KEYS` |
 | Земля карты мира (цвета биомов, шум) | `scenes/world_map/ground.gdshader`, `ground_view.gd` | Включить `use_textures` и подставить текстуры биомов |
 
-Скрипты `tools/make_dark_fantasy_art.py` и `tools/make_menu_music.py` после
+Скрипты `tools/make_dark_fantasy_art.py`, `tools/make_prototype_units.py` и `tools/make_menu_music.py` после
 замены ассетов можно удалить.

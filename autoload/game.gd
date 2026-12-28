@@ -31,6 +31,11 @@ var clock: GameClock = null
 var current_battle: Battle = null
 ## Куда вернуться после боя.
 var _return_scene: String = MAIN_MENU_SCENE
+## Объект карты, за который идёт бой, или null (тестовый бой).
+var battle_object: MapObject = null
+## Чем кончился последний бой за объект: карта покажет это и очистит.
+## {"object": MapObject, "outcome": CaptureRules.Outcome}
+var battle_report: Dictionary = {}
 
 
 ## Единая точка смены сцены, чтобы переходы было легко отследить.
@@ -44,6 +49,7 @@ func goto_scene(scene_path: String) -> void:
 
 func go_to_main_menu() -> void:
 	current_battle = null
+	battle_object = null
 	goto_scene(MAIN_MENU_SCENE)
 
 
@@ -61,16 +67,20 @@ func new_world(seed_value: int = -1) -> WorldMap:
 	world_map = WorldMapGenerator.generate(world_seed)
 	clock = GameClock.new(world_map.start_regions.size(), MATCH_DAYS)
 	world_state = null  # TODO: Squad, Castle и остальное состояние мира.
+	battle_report = {}
 	return world_map
 
 
 ## Закончить ход активного игрока. Единая точка, чтобы сигналы о новом дне
 ## и конце партии шли из одного места.
 func end_turn() -> ClockRules.TurnEnd:
+	# Отряд стоит, а сутки догорают: караваны игрока идут до конца дня.
+	EconomyRules.advance_caravans(world_map, clock.active_player, clock.minutes_left())
 	var result := ClockRules.end_turn(clock)
 	match result:
 		ClockRules.TurnEnd.NEW_DAY:
-			# TODO: WorldTick: доход с объектов, восстановление усталости, нейтралы.
+			EconomyRules.collect_income(world_map)
+			# TODO: WorldTick: восстановление усталости, нейтралы.
 			day_started.emit(clock.day)
 		ClockRules.TurnEnd.GAME_OVER:
 			match_finished.emit()
@@ -78,6 +88,13 @@ func end_turn() -> ClockRules.TurnEnd:
 
 
 # --- Бой ----------------------------------------------------------------------
+
+## Бой отряда с охраной объекта карты (захват).
+func start_object_battle(object: MapObject) -> void:
+	var battle := CaptureRules.create_battle(world_map, clock, object)
+	start_battle(battle, WORLD_MAP_SCENE)
+	battle_object = object
+
 
 ## Временный вход из меню: тестовый бой без лобби и карты мира.
 ## terrain_id — ландшафт, под который генерируется арена (пока только "forest").
@@ -97,20 +114,37 @@ func start_battle_on_terrain(terrain_id: String, return_scene: String = WORLD_MA
 ## Общий вход в бой: состояние боя уже создано правилами.
 func start_battle(battle: Battle, return_scene: String) -> void:
 	current_battle = battle
+	battle_object = null
 	_return_scene = return_scene
 	battle_started.emit(battle)
 	goto_scene(BATTLE_SCENE)
 
 
-## Конец боя. Позже result (потери, опыт, трофеи) будет применяться к world_state.
+## Конец боя. Исход боя за объект применяется к карте; позже сюда добавятся
+## потери, опыт и трофеи.
 func finish_battle(result: Dictionary = {}) -> void:
+	if battle_object != null:
+		var outcome := CaptureRules.Outcome.RETREAT
+		match int(result.get("winner_side", -1)):
+			BattleSetup.SIDE_PLAYER:
+				outcome = CaptureRules.Outcome.VICTORY
+			BattleSetup.SIDE_ENEMY:
+				outcome = CaptureRules.Outcome.DEFEAT
+		CaptureRules.apply_battle(world_map, clock, ClockRules.active_squad(world_map, clock),
+			battle_object, outcome)
+		battle_report = {"object": battle_object, "outcome": outcome}
+		battle_object = null
 	current_battle = null
 	battle_finished.emit(result)
 	goto_scene(_return_scene)
 
 
-## Выход из боя без результата (кнопка или Esc).
+## Выход из боя (кнопка или Esc): отступление, а если бой уже решён, его итог.
 func leave_battle() -> void:
+	if current_battle != null and BattleRules.is_finished(current_battle):
+		finish_battle({"winner_side": BattleRules.winner_side(current_battle),
+			"rounds": current_battle.round_number})
+		return
 	finish_battle({"aborted": true})
 
 

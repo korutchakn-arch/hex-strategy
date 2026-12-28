@@ -319,6 +319,16 @@ def icon_camp():
     return img
 
 
+def icon_altar():
+    img, d = badge()
+    poly(d, [(16, 48), (19, 43), (45, 43), (48, 48)], STONE_DARK, width=1.2)
+    poly(d, [(23, 43), (25, 33), (39, 33), (41, 43)], STONE, width=1.2)
+    poly(d, [(18, 33), (20, 28), (44, 28), (46, 33)], STONE_LIGHT, width=1.2)
+    poly(d, [(32, 9), (38, 20), (35, 27), (29, 27), (26, 20)], (92, 176, 146, 255), width=1.2)
+    poly(d, [(32, 15), (35, 21), (32, 26), (29, 21)], (190, 236, 214, 255), outline=None)
+    return img
+
+
 def mountain(seed, snowy=False):
     """Большая гора для изометрической карты: несколько пиков, тёмная теневая сторона."""
     rng = random.Random(seed)
@@ -387,7 +397,8 @@ def main():
     save(bones(90), "bones", shadow=False)
     icons = {"icon_castle": icon_castle, "icon_city": icon_city, "icon_mine": icon_mine,
              "icon_lumber": icon_lumber, "icon_ruins": icon_ruins, "icon_graveyard": icon_graveyard,
-             "icon_tower": icon_tower, "icon_camp": icon_camp}
+             "icon_tower": icon_tower, "icon_camp": icon_camp,
+             "icon_altar": icon_altar}
     for name, fn in icons.items():
         save(fn(), name)
     print("Готово:", os.path.normpath(OUT))
