@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="FightGear" format=3]
+
+[ext_resource type="Script" path="res://fighting_system/defs/fight_gear.gd" id="1"]
+[ext_resource type="Resource" path="res://data/items/nasal_helm.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Шлем"
+weight = 2.5
+armor = 1
+item = ExtResource("2")

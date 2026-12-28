@@ -1,0 +1,361 @@
+class_name FightingSystem
+extends RefCounted
+## Вход в боевую систему. Остальная игра должна обращаться только сюда:
+## start, execute, forecast, reachable, strike_targets (и FightAI за ходом ИИ).
+## Как устроены правила внутри, снаружи знать не нужно, поэтому их можно переделать.
+
+enum Arc { FRONT, SIDE, REAR }
+const ARC_NAMES := ["спереди", "сбоку", "со спины"]
+
+const M := FightMoves.Maneuver
+const T := FightMoves.Technique
+
+
+static func start(fight: Fight) -> void:
+	fight.round_number = 1
+	_fill_queue(fight)
+	_begin_turn(fight)
+
+
+# --- Направление взгляда ---
+
+## Направление (индекс в Hex.DIRECTIONS), ближайшее к пути from -> to.
+static func direction_to(from: Vector2i, to: Vector2i) -> int:
+	var want := Hex.to_pixel(to - from, 1.0).normalized()
+	var best := 0
+	var best_dot := -INF
+	for i in 6:
+		var dot := Hex.to_pixel(Hex.DIRECTIONS[i], 1.0).normalized().dot(want)
+		if dot > best_dot + 0.0001:
+			best_dot = dot
+			best = i
+	return best
+
+
+## С какой стороны от fighter лежит клетка: три клетки спереди, две сбоку, одна сзади.
+static func arc_of(fighter: Fighter, cell: Vector2i) -> Arc:
+	var diff := absi(direction_to(fighter.coord, cell) - fighter.facing)
+	match mini(diff, 6 - diff):
+		0, 1: return Arc.FRONT
+		2: return Arc.SIDE
+		_: return Arc.REAR
+
+
+## С какой стороны придётся удар. Врага, который начал ход перед лицом, цель видит
+## и доворачивается: обежав её за один ход, он бьёт сбоку, а не в спину.
+static func strike_arc(attacker: Fighter, target: Fighter, reaction := false) -> Arc:
+	var arc := arc_of(target, attacker.coord)
+	if arc == Arc.REAR and not reaction and arc_of(target, attacker.turn_start) == Arc.FRONT:
+		return Arc.SIDE
+	return arc
+
+
+# --- Что доступно ---
+
+static func move_range(fight: Fight, f: Fighter) -> int:
+	if fight.moved:
+		return 0
+	if f.technique == T.RUSH:
+		return FightStats.move(f.def)
+	match f.maneuver:
+		M.ON_THE_MOVE: return FightStats.move(f.def)
+		M.ALL_OUT_ATTACK: return mini(2, FightStats.move(f.def))
+		M.REST: return 0
+		_: return 1
+
+
+## Клетки, куда активный боец может перейти (Vector2i -> число шагов).
+static func reachable(fight: Fight) -> Dictionary:
+	var f := fight.active()
+	if f == null:
+		return {}
+	return Hex.reachable(f.coord, move_range(fight, f), fight.cells, fight.obstacles(f))
+
+
+static func strike_targets(fight: Fight) -> Array[Fighter]:
+	var result: Array[Fighter] = []
+	var f := fight.active()
+	if f == null or fight.struck or not FightMoves.can_strike(f.maneuver):
+		return result
+	for enemy in fight.enemies_of(f):
+		if Hex.distance(f.coord, enemy.coord) == 1:
+			result.append(enemy)
+	return result
+
+
+## Проверяет команду. "" — можно, иначе причина для игрока.
+static func validate(fight: Fight, cmd: FightCommand) -> String:
+	var f := fight.active()
+	if f == null or fight.winner() >= 0:
+		return "Бой закончен"
+	match cmd.kind:
+		FightCommand.Kind.MANEUVER:
+			if fight.moved or fight.struck:
+				return "Манёвр выбирают до первого действия"
+			if not FightMoves.MANEUVER_NAMES.has(cmd.value):
+				return "Нет такого манёвра"
+		FightCommand.Kind.TECHNIQUE:
+			if fight.moved or fight.struck:
+				return "Приём выбирают до первого действия"
+			if not FightMoves.TECHNIQUE_NAMES.has(cmd.value):
+				return "Нет такого приёма"
+			if not FightMoves.allows_technique(f.maneuver, cmd.value):
+				return "Этот приём не сочетается с манёвром"
+			if FightMoves.technique_cost(cmd.value, FightStats.BALANCE) > f.stamina:
+				return "Не хватает выносливости"
+		FightCommand.Kind.MOVE:
+			if not reachable(fight).has(cmd.cell):
+				return "Сюда не дойти"
+		FightCommand.Kind.STRIKE:
+			for target in strike_targets(fight):
+				if target.id == cmd.value:
+					return ""
+			return "Эту цель сейчас не ударить"
+		FightCommand.Kind.TURN:
+			if cmd.value < 0 or cmd.value > 5:
+				return "Нет такого направления"
+	return ""
+
+
+## Применяет команду. Возвращает {"error": String, "events": Array[Dictionary]};
+## события идут по порядку: step, hit, feint, stamina, death, turn, finish.
+static func execute(fight: Fight, cmd: FightCommand) -> Dictionary:
+	var error := validate(fight, cmd)
+	var events: Array[Dictionary] = []
+	if error != "":
+		return {"error": error, "events": events}
+	var f := fight.active()
+	match cmd.kind:
+		FightCommand.Kind.MANEUVER:
+			f.maneuver = cmd.value
+			_set_technique(f, T.NONE)
+		FightCommand.Kind.TECHNIQUE:
+			_set_technique(f, cmd.value)
+		FightCommand.Kind.DEFENSE_READY:
+			f.defense_ready = cmd.value != 0
+		FightCommand.Kind.TURN:
+			f.facing = cmd.value
+		FightCommand.Kind.MOVE:
+			_move(fight, f, cmd.cell, events)
+		FightCommand.Kind.STRIKE:
+			_strike_command(fight, f, fight.fighters[cmd.value], events)
+		FightCommand.Kind.END:
+			_end_turn(fight, f, events)
+	if fight.winner() >= 0:
+		fight.queue.clear()
+		events.append({"type": "finish", "winner": fight.winner()})
+	elif not f.is_alive():
+		_next_turn(fight, f, events)
+	return {"error": "", "events": events}
+
+
+# --- Удар ---
+
+## Точный исход удара без изменения состояния: из него берут подсказку, ИИ и сами
+## правила. Порядок: уворот, щит, защита, броня, стиль стойкого.
+static func forecast(attacker: Fighter, target: Fighter, reaction := false) -> Dictionary:
+	var b := FightStats.BALANCE
+	var arc := strike_arc(attacker, target, reaction)
+	var raw := FightStats.damage(attacker.def)
+	var power := false
+	if not reaction:
+		match attacker.maneuver:
+			M.ON_THE_MOVE: raw = ceili(raw / 2.0)
+			M.ALL_OUT_ATTACK: raw += b.all_out_attack_bonus
+		if attacker.technique == T.POWER:
+			raw += b.power_bonus
+			power = true
+	var feinted := attacker.feint_target == target.id
+	var exposed := target.maneuver == M.ALL_OUT_ATTACK
+	var result := {
+		"attacker": attacker.id, "target": target.id, "arc": arc, "raw": raw,
+		"feinted": feinted, "exposed": exposed, "defense": "", "defense_cost": 0,
+		"block": 0, "guard": 0, "bonus_guard": 0, "armor": 0, "toughness": 0, "damage": 0,
+	}
+	var no_defense := feinted or exposed or arc == Arc.REAR
+	var breaks_shield := power and FightStats.has_style(attacker.def, FighterDef.Style.BRUTE)
+	_absorb(result, target, no_defense, breaks_shield, 0)
+
+	# Защита за выносливость срабатывает, только если удар иначе ранит.
+	if result["damage"] > 0 and not no_defense and target.defense_ready and not target.defense_used:
+		if FightStats.has_style(target.def, FighterDef.Style.DODGER):
+			if target.spare_stamina() >= b.dodge_cost:
+				result.merge({"defense": "dodge", "defense_cost": b.dodge_cost, "block": 0,
+					"guard": 0, "armor": 0, "toughness": 0, "damage": 0}, true)
+		elif target.spare_stamina() >= b.desperate_cost:
+			var helped := result.duplicate()
+			_absorb(helped, target, false, breaks_shield, b.desperate_bonus)
+			if helped["damage"] < result["damage"]:
+				result = helped
+				result["defense"] = "desperate"
+				result["defense_cost"] = b.desperate_cost
+				result["bonus_guard"] = b.desperate_bonus
+	return result
+
+
+## Щит, защита, броня и стиль цели против удара result["raw"].
+static func _absorb(result: Dictionary, target: Fighter, no_defense: bool,
+		breaks_shield: bool, bonus_guard: int) -> void:
+	var left: int = result["raw"]
+	result["block"] = 0
+	result["guard"] = 0
+	if not no_defense:
+		# Сбоку можно отбить не больше половины удара.
+		@warning_ignore("integer_division")
+		var limit: int = left / 2 if result["arc"] == Arc.SIDE else left
+		result["block"] = 0 if breaks_shield else mini(target.block, limit)
+		result["guard"] = mini(target.guard + bonus_guard, limit - int(result["block"]))
+		left -= int(result["block"]) + int(result["guard"])
+	result["armor"] = mini(left, FightStats.armor(target.def))
+	left -= int(result["armor"])
+	result["toughness"] = 0
+	if not target.stalwart_used and FightStats.has_style(target.def, FighterDef.Style.STALWART):
+		result["toughness"] = mini(left, FightStats.BALANCE.stalwart_reduction)
+	left -= int(result["toughness"])
+	result["damage"] = left
+
+
+static func _apply_hit(fight: Fight, attacker: Fighter, target: Fighter, events: Array[Dictionary],
+		reason := "", reaction := false) -> void:
+	attacker.facing = direction_to(attacker.coord, target.coord)
+	var hit := forecast(attacker, target, reaction)
+	target.stamina -= int(hit["defense_cost"])
+	if hit["defense"] != "":
+		target.defense_used = true
+	target.block -= int(hit["block"])
+	target.guard += int(hit["bonus_guard"]) - int(hit["guard"])
+	if hit["toughness"] > 0:
+		target.stalwart_used = true
+	target.hp = maxi(0, target.hp - int(hit["damage"]))
+	hit["type"] = "hit"
+	hit["reason"] = reason
+	events.append(hit)
+	if not target.is_alive():
+		fight.queue.erase(target.id)
+		events.append({"type": "death", "id": target.id})
+
+
+static func _strike_command(fight: Fight, f: Fighter, target: Fighter, events: Array[Dictionary]) -> void:
+	fight.struck = true
+	if f.maneuver == M.FEINT:
+		f.facing = direction_to(f.coord, target.coord)
+		f.feint_target = target.id
+		f.feint_turns = 2  # остаток этого хода и весь следующий
+		events.append({"type": "feint", "id": f.id, "target": target.id})
+		return
+	if f.technique in [T.POWER, T.FLURRY]:
+		_pay_technique(f)
+	_apply_hit(fight, f, target, events)
+	if f.technique == T.FLURRY and target.is_alive():
+		_apply_hit(fight, f, target, events)
+	f.feint_target = -1
+
+
+static func _set_technique(f: Fighter, technique: int) -> void:
+	f.technique = technique
+	f.reserved = FightMoves.technique_cost(technique, FightStats.BALANCE)
+
+
+static func _pay_technique(f: Fighter) -> void:
+	f.stamina -= f.reserved
+	f.reserved = 0
+
+
+# --- Перемещение ---
+
+## Осторожный шаг на 1 клетку сохраняет взгляд и не даёт ударить вдогонку.
+static func _is_careful(f: Fighter) -> bool:
+	return f.technique != T.RUSH and f.maneuver not in [M.ON_THE_MOVE, M.ALL_OUT_ATTACK]
+
+
+static func _move(fight: Fight, f: Fighter, to: Vector2i, events: Array[Dictionary]) -> void:
+	fight.moved = true
+	var path := Hex.path(f.coord, to, fight.cells, fight.obstacles(f))
+	var careful := _is_careful(f)
+	if f.technique == T.RUSH:
+		_pay_technique(f)
+	for step in path:
+		var from := f.coord
+		if not careful:
+			f.facing = direction_to(from, step)
+			for enemy in fight.enemies_of(f):
+				if enemy.pursuit_left <= 0 or enemy.maneuver == M.ALL_OUT_ATTACK:
+					continue
+				if Hex.distance(enemy.coord, from) != 1 or Hex.distance(enemy.coord, step) == 1:
+					continue
+				if arc_of(enemy, from) != Arc.FRONT:
+					continue
+				enemy.pursuit_left -= 1
+				_apply_hit(fight, enemy, f, events, "вдогонку", true)
+				if not f.is_alive():
+					return
+		f.coord = step
+		events.append({"type": "step", "id": f.id, "from": from, "to": step})
+		for enemy in fight.enemies_of(f):
+			if enemy.waiting and Hex.distance(enemy.coord, step) == 1 \
+					and Hex.distance(enemy.coord, from) != 1 and arc_of(enemy, step) == Arc.FRONT:
+				enemy.waiting = false
+				_apply_hit(fight, enemy, f, events, "из ожидания", true)
+				if not f.is_alive():
+					return
+
+
+# --- Очередь ходов ---
+
+static func _end_turn(fight: Fight, f: Fighter, events: Array[Dictionary]) -> void:
+	match f.maneuver:
+		M.ALL_OUT_DEFENSE:
+			f.guard += FightStats.BALANCE.all_out_defense_bonus
+		M.WAIT:
+			f.waiting = true
+		M.REST:
+			var before := f.stamina
+			f.stamina = mini(FightStats.max_stamina(f.def), before + FightStats.BALANCE.rest_stamina)
+			events.append({"type": "stamina", "id": f.id, "amount": f.stamina - before})
+	_set_technique(f, T.NONE)
+	f.feint_turns = maxi(0, f.feint_turns - 1)
+	if f.feint_turns == 0:
+		f.feint_target = -1
+	_next_turn(fight, f, events)
+
+
+static func _next_turn(fight: Fight, ended: Fighter, events: Array[Dictionary]) -> void:
+	# Погибшего в свой ход из очереди уже убрал _apply_hit.
+	if not fight.queue.is_empty() and fight.queue[0] == ended.id:
+		fight.queue.pop_front()
+	if fight.queue.is_empty():
+		fight.round_number += 1
+		_fill_queue(fight)
+	_begin_turn(fight)
+	events.append({"type": "turn", "id": fight.active().id})
+
+
+static func _fill_queue(fight: Fight) -> void:
+	var alive := fight.fighters.filter(func(f: Fighter) -> bool: return f.is_alive())
+	alive.sort_custom(func(a: Fighter, b: Fighter) -> bool:
+		var ia := FightStats.initiative(a.def)
+		var ib := FightStats.initiative(b.def)
+		return ia > ib if ia != ib else a.id < b.id)
+	fight.queue.clear()
+	for f: Fighter in alive:
+		fight.queue.append(f.id)
+
+
+static func _begin_turn(fight: Fight) -> void:
+	fight.moved = false
+	fight.struck = false
+	refresh(fight.active())
+
+
+## Начало своего хода: защита снова полная, прошлый манёвр больше не действует.
+static func refresh(f: Fighter) -> void:
+	f.turn_start = f.coord
+	f.idle_waits = f.idle_waits + 1 if f.waiting else 0
+	f.guard = FightStats.guard(f.def)
+	f.block = FightStats.block(f.def)
+	f.maneuver = M.ATTACK
+	_set_technique(f, T.NONE)
+	f.defense_used = false
+	f.stalwart_used = false
+	f.waiting = false
+	f.pursuit_left = 1

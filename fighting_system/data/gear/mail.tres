@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="FightGear" format=3]
+
+[ext_resource type="Script" path="res://fighting_system/defs/fight_gear.gd" id="1"]
+[ext_resource type="Resource" path="res://data/items/mail_shirt.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Кольчуга"
+weight = 17.0
+armor = 2
+item = ExtResource("2")

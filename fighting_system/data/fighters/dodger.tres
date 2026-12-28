@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FighterDef" format=3]
+
+[ext_resource type="Script" path="res://fighting_system/defs/fighter_def.gd" id="1"]
+[ext_resource type="Script" path="res://fighting_system/defs/fight_gear.gd" id="2"]
+[ext_resource type="Resource" path="res://fighting_system/data/gear/light_sword.tres" id="g0"]
+[ext_resource type="Resource" path="res://fighting_system/data/gear/leather.tres" id="g1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Ловкач"
+strength = 8
+agility = 15
+constitution = 10
+style = 1
+gear = Array[ExtResource("2")]([ExtResource("g0"), ExtResource("g1")])

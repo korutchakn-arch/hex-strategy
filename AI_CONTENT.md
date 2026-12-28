@@ -30,12 +30,19 @@
 |---|---|---|---|---|
 | Дневной замок (огни в окнах и факелы погашены) и слой огней для ночи | `assets/Castle/Castle_Human_day.png`, `assets/Castle/Castle_Human_lights.png` (не в репозитории, как и исходник) | `tools/make_castle_day.py` из `Castle_Human.png` | `data/map_objects/main_castle.tres` (`map_art_path`, `map_art_lights_path`) | Положить нарисованные художником файлы с теми же именами |
 
+## Тексты боевой системы
+
+| Что | Где лежит | Чем сделано | Где используется | Как заменить |
+|---|---|---|---|---|
+| Названия и описания манёвров, приёмов, стилей и снаряжения | `fighting_system/rules/fight_moves.gd`, `fight_stats.gd` (`style_text`), `fighting_system/data/**/*.tres` | Написаны ИИ | Проба боевой системы | Поправить строки в этих файлах |
+
 ## Рисуется кодом (без файлов)
 
 | Что | Где код | Как заменить |
 |---|---|---|
 | Скелеты в бою (тело, голова, руки) | `scenes/battle/pawn_looks.gd` (`draw_body`, `draw_head`, `draw_main_arm`) | Задать `sprite_body` в `data/units/test_skeleton.tres`, как у мечника |
 | Предметы без спрайта: треснувший щит, ржавый топор, ржавая шапель, рваная накидка | `scenes/battle/pawn_looks.gd` (`draw_item`), данные в `data/items/cracked_shield.tres`, `rusty_axe.tres`, `rusty_kettle_hat.tres`, `tattered_tabard.tres` | Заполнить `sprite_front` / `sprite_back` в `.tres` |
+| Проба боевой системы: поле, стрелки взгляда, фигурки (сапоги, рубаха, запасные рисунки предметов) | `fighting_system/trial/trial_board.gd`, предметы в `fighting_system/data/gear/*.tres` (поле `item`) | Экран тестовый: до релиза убрать вместе с кнопкой в меню или дать бойцам спрайты |
 | Подставка под бойцом | `scenes/battle/pawn_looks.gd` (`draw_stand`) | Спрайт или оставить как элемент интерфейса |
 | Валежник и трухлявый пень на арене | `scenes/battle/terrain_object_view.gd` (`_draw_branches`, `_draw_stump`), данные в `data/terrain_objects/fallen_branches.tres`, `rotten_stump.tres` | Заполнить `sprites` в `.tres` |
 | Запасная отрисовка деревьев, валунов, камней, травы и поганок, если у объекта нет спрайтов | `scenes/battle/terrain_object_view.gd` (`_draw_tree`, `_draw_boulder` и др.) | Сейчас все эти объекты уже со спрайтами из пака, код срабатывает только как запасной |

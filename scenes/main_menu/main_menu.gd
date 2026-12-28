@@ -3,6 +3,7 @@ extends Control
 
 @onready var main_buttons: VBoxContainer = %MainButtons
 @onready var start_button: Button = %StartButton
+@onready var fight_trial_button: Button = %FightTrialButton
 @onready var world_map_button: Button = %WorldMapButton
 @onready var continue_button: Button = %ContinueButton
 @onready var settings_button: Button = %SettingsButton
@@ -27,6 +28,7 @@ var _music_fade := 1.0  # 0..1, множитель громкости на вр�
 
 func _ready() -> void:
 	start_button.pressed.connect(_on_start_pressed)
+	fight_trial_button.pressed.connect(Game.goto_scene.bind(Game.FIGHT_TRIAL_SCENE))
 	world_map_button.pressed.connect(_on_world_map_pressed)
 	continue_button.pressed.connect(_on_continue_pressed)
 	settings_button.pressed.connect(_open_settings)
