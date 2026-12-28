@@ -60,7 +60,7 @@ static func move_range(fight: Fight, f: Fighter) -> int:
 	match f.maneuver:
 		M.ON_THE_MOVE: return FightStats.move(f.def)
 		M.ALL_OUT_ATTACK: return mini(2, FightStats.move(f.def))
-		M.REST: return 0
+		M.REST, M.COUNTER: return 0
 		_: return 1
 
 
@@ -92,12 +92,12 @@ static func validate(fight: Fight, cmd: FightCommand) -> String:
 		FightCommand.Kind.MANEUVER:
 			if fight.moved or fight.struck:
 				return "Манёвр выбирают до первого действия"
-			if not FightMoves.MANEUVER_NAMES.has(cmd.value):
+			if not FightMoves.MANEUVERS.has(cmd.value):
 				return "Нет такого манёвра"
 		FightCommand.Kind.TECHNIQUE:
 			if fight.moved or fight.struck:
 				return "Приём выбирают до первого действия"
-			if not FightMoves.TECHNIQUE_NAMES.has(cmd.value):
+			if cmd.value != T.NONE and not FightMoves.TECHNIQUES.has(cmd.value):
 				return "Нет такого приёма"
 			if not FightMoves.allows_technique(f.maneuver, cmd.value):
 				return "Этот приём не сочетается с манёвром"
@@ -164,8 +164,26 @@ static func _clear_feint(target: Fighter) -> void:
 	target.feint_turns = 0
 
 
+## Защита бойца от удара с этой стороны. Со спины и после тотальной атаки её нет,
+## сбоку действует половина.
+static func defense_against(target: Fighter, arc: Arc, ignore_shield := false, bonus := 0) -> int:
+	if arc == Arc.REAR or target.maneuver == M.ALL_OUT_ATTACK:
+		return 0
+	var b := FightStats.BALANCE
+	var value := FightStats.defense(target.def) + bonus - target.feint_penalty \
+		- target.hits_taken * b.defense_per_hit_taken
+	if not ignore_shield:
+		value += FightStats.shield(target.def)
+	if target.bracing:
+		value += b.all_out_defense_bonus
+	value = maxi(0, value)
+	@warning_ignore("integer_division")
+	return value / 2 if arc == Arc.SIDE else value
+
+
 ## Точный исход удара без изменения состояния: из него берут подсказку, ИИ и сами
-## правила. Порядок: уворот, щит, защита, броня, стиль стойкого.
+## правила. Разница атаки и защиты меняет урон в процентах, затем вычитаются броня
+## и стойкость. Удар всегда ранит; уйти от него совсем можно только уворотом.
 static func forecast(attacker: Fighter, target: Fighter, reaction := false) -> Dictionary:
 	var b := FightStats.BALANCE
 	var arc := strike_arc(attacker, target, reaction)
@@ -179,67 +197,57 @@ static func forecast(attacker: Fighter, target: Fighter, reaction := false) -> D
 			raw += b.power_bonus
 			power = true
 	var exposed := target.maneuver == M.ALL_OUT_ATTACK
+	var ignore_shield := power and FightStats.has_style(attacker.def, FighterDef.Style.BRUTE)
 	var result := {
 		"attacker": attacker.id, "target": target.id, "arc": arc, "raw": raw,
-		"feint": target.feint_penalty, "exposed": exposed, "defense": "", "defense_cost": 0,
-		"block": 0, "guard": 0, "bonus_guard": 0, "armor": 0, "toughness": 0, "damage": 0,
+		"attack": FightStats.attack(attacker.def), "feint": target.feint_penalty,
+		"exposed": exposed, "reaction": "", "reaction_cost": 0,
 	}
-	var no_defense := exposed or arc == Arc.REAR
-	var breaks_shield := power and FightStats.has_style(attacker.def, FighterDef.Style.BRUTE)
-	_absorb(result, target, no_defense, breaks_shield, 0)
+	_wound(result, target, defense_against(target, arc, ignore_shield))
 
-	# Защита за выносливость срабатывает, только если удар иначе ранит.
-	if result["damage"] > 0 and not no_defense and target.defense_ready and not target.defense_used:
-		if FightStats.has_style(target.def, FighterDef.Style.DODGER):
-			# Обманутый финтом ловкач уворачивается не туда.
-			if target.feint_penalty == 0 and target.spare_stamina() >= b.dodge_cost:
-				result.merge({"defense": "dodge", "defense_cost": b.dodge_cost, "block": 0,
-					"guard": 0, "armor": 0, "toughness": 0, "damage": 0}, true)
-		elif target.spare_stamina() >= b.desperate_cost:
-			var helped := result.duplicate()
-			_absorb(helped, target, false, breaks_shield, b.desperate_bonus)
-			if helped["damage"] < result["damage"]:
-				result = helped
-				result["defense"] = "desperate"
-				result["defense_cost"] = b.desperate_cost
-				result["bonus_guard"] = b.desperate_bonus
+	# Защита за выносливость: раз в раунд, не со спины и не после тотальной атаки.
+	if exposed or arc == Arc.REAR or not target.defense_ready or target.defense_used:
+		return result
+	if FightStats.has_style(target.def, FighterDef.Style.DODGER):
+		# Обманутый финтом ловкач уворачивается не туда.
+		if target.feint_penalty == 0 and target.spare_stamina() >= b.dodge_cost:
+			result.merge({"reaction": "dodge", "reaction_cost": b.dodge_cost,
+				"toughness": 0, "damage": 0}, true)
+	elif target.spare_stamina() >= b.desperate_cost:
+		var helped := result.duplicate()
+		_wound(helped, target, defense_against(target, arc, ignore_shield, b.desperate_bonus))
+		if helped["damage"] < result["damage"]:
+			result = helped
+			result["reaction"] = "desperate"
+			result["reaction_cost"] = b.desperate_cost
 	return result
 
 
-## Щит, защита, броня и стиль цели против удара result["raw"].
-static func _absorb(result: Dictionary, target: Fighter, no_defense: bool,
-		breaks_shield: bool, bonus_guard: int) -> void:
-	var left: int = result["raw"]
-	result["block"] = 0
-	result["guard"] = 0
-	if not no_defense:
-		# Сбоку можно отбить не больше половины удара.
-		@warning_ignore("integer_division")
-		var limit: int = left / 2 if result["arc"] == Arc.SIDE else left
-		# Финт отнимает сначала защиту, остаток штрафа снимается со щита.
-		var guard := target.guard + bonus_guard - target.feint_penalty
-		var shield := 0 if breaks_shield else maxi(0, target.block + mini(0, guard))
-		result["block"] = mini(shield, limit)
-		result["guard"] = mini(maxi(0, guard), limit - int(result["block"]))
-		left -= int(result["block"]) + int(result["guard"])
-	result["armor"] = mini(left, FightStats.armor(target.def))
-	left -= int(result["armor"])
-	result["toughness"] = 0
+## Урон по цели с защитой defense: процент, броня, стойкость и нижняя граница.
+static func _wound(result: Dictionary, target: Fighter, defense: int) -> void:
+	var b := FightStats.BALANCE
+	var percent := clampi(100 + (int(result["attack"]) - defense) * b.percent_per_point,
+		b.min_percent, b.max_percent)
+	var force := roundi(int(result["raw"]) * percent / 100.0)
+	var least := maxi(1, ceili(force * b.min_wound_percent / 100.0))
+	var armor := FightStats.armor(target.def)
+	var toughness := 0
 	if not target.stalwart_used and FightStats.has_style(target.def, FighterDef.Style.STALWART):
-		result["toughness"] = mini(left, FightStats.BALANCE.stalwart_reduction)
-	left -= int(result["toughness"])
-	result["damage"] = left
+		toughness = b.stalwart_reduction
+	result.merge({"defense": defense, "percent": percent, "force": force, "armor": armor,
+		"toughness": toughness, "damage": maxi(least, force - armor - toughness)}, true)
 
 
 static func _apply_hit(fight: Fight, attacker: Fighter, target: Fighter, events: Array[Dictionary],
 		reason := "", reaction := false) -> void:
 	attacker.facing = direction_to(attacker.coord, target.coord)
 	var hit := forecast(attacker, target, reaction)
-	target.stamina -= int(hit["defense_cost"])
-	if hit["defense"] != "":
+	target.stamina -= int(hit["reaction_cost"])
+	if hit["reaction"] != "":
 		target.defense_used = true
-	target.block -= int(hit["block"])
-	target.guard += int(hit["bonus_guard"]) - int(hit["guard"])
+	target.hits_taken += 1
+	attacker.idle_turns = 0
+	target.idle_turns = 0
 	if hit["toughness"] > 0:
 		target.stalwart_used = true
 	_clear_feint(target)
@@ -314,10 +322,10 @@ static func _move(fight: Fight, f: Fighter, to: Vector2i, events: Array[Dictiona
 		f.coord = step
 		events.append({"type": "step", "id": f.id, "from": from, "to": step})
 		for enemy in fight.enemies_of(f):
-			if enemy.waiting and Hex.distance(enemy.coord, step) == 1 \
+			if enemy.countering and Hex.distance(enemy.coord, step) == 1 \
 					and Hex.distance(enemy.coord, from) != 1 and arc_of(enemy, step) == Arc.FRONT:
-				enemy.waiting = false
-				_apply_hit(fight, enemy, f, events, "из ожидания", true)
+				enemy.countering = false
+				_apply_hit(fight, enemy, f, events, "навстречу", true)
 				if not f.is_alive():
 					return
 
@@ -327,9 +335,9 @@ static func _move(fight: Fight, f: Fighter, to: Vector2i, events: Array[Dictiona
 static func _end_turn(fight: Fight, f: Fighter, events: Array[Dictionary]) -> void:
 	match f.maneuver:
 		M.ALL_OUT_DEFENSE:
-			f.guard += FightStats.BALANCE.all_out_defense_bonus
-		M.WAIT:
-			f.waiting = true
+			f.bracing = true
+		M.COUNTER:
+			f.countering = true
 		M.REST:
 			var before := f.stamina
 			f.stamina = mini(FightStats.max_stamina(f.def), before + FightStats.BALANCE.rest_stamina)
@@ -374,12 +382,12 @@ static func _begin_turn(fight: Fight) -> void:
 ## Начало своего хода: защита снова полная, прошлый манёвр больше не действует.
 static func refresh(f: Fighter) -> void:
 	f.turn_start = f.coord
-	f.idle_waits = f.idle_waits + 1 if f.waiting else 0
-	f.guard = FightStats.guard(f.def)
-	f.block = FightStats.block(f.def)
+	f.idle_turns += 1
+	f.hits_taken = 0
+	f.bracing = false
+	f.countering = false
 	f.maneuver = M.ATTACK
 	_set_technique(f, T.NONE)
 	f.defense_used = false
 	f.stalwart_used = false
-	f.waiting = false
 	f.pursuit_left = 1

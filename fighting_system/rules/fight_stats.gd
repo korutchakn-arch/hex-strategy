@@ -3,7 +3,6 @@ extends RefCounted
 ## Что даёт каждый атрибут. Вся связь «атрибут → число» только здесь.
 
 const BALANCE: FightBalance = preload("res://fighting_system/data/balance.tres")
-const LOAD_NAMES := ["без нагрузки", "лёгкая", "средняя", "тяжёлая"]
 
 
 # --- Телосложение ---
@@ -17,14 +16,13 @@ static func max_stamina(d: FighterDef) -> int:
 	return d.constitution / BALANCE.constitution_per_stamina
 
 
-# --- Сила: урон и вес ---
+# --- Сила: урон в ближнем бою и вес ---
 
 static func damage(d: FighterDef) -> int:
 	var w := weapon(d)
 	if w == null:
 		return maxi(1, d.strength - BALANCE.attribute_base + 1)
-	var attribute := d.agility if w.finesse else d.strength
-	return maxi(1, w.damage + attribute - BALANCE.attribute_base)
+	return maxi(1, w.damage + d.strength - BALANCE.attribute_base)
 
 
 static func weight(d: FighterDef) -> float:
@@ -44,16 +42,18 @@ static func load_level(d: FighterDef) -> int:
 	return clampi(ceili(weight(d) / free_weight(d)) - 1, 0, 3)
 
 
-# --- Ловкость: атака, защита и очередь хода. Нагрузка мешает всем трём ---
+# --- Атака и защита: отдельный слой, от атрибутов не зависит. Нагрузка мешает ---
 
-## Атака: насколько искусно боец владеет оружием. Решает, выйдет ли финт.
 static func attack(d: FighterDef) -> int:
-	return maxi(0, d.agility + d.weapon_skill - load_level(d) * BALANCE.attack_per_load)
+	return maxi(0, d.attack - load_level(d) * BALANCE.attack_per_load)
 
 
-static func guard(d: FighterDef) -> int:
-	return maxi(0, d.agility - BALANCE.guard_offset - load_level(d) * BALANCE.guard_per_load)
+## Защита без щита.
+static func defense(d: FighterDef) -> int:
+	return maxi(0, d.defense - load_level(d) * BALANCE.defense_per_load)
 
+
+# --- Ловкость: инициатива. Урон в дальнем бою добавится вместе с луком ---
 
 static func initiative(d: FighterDef) -> int:
 	return d.agility - load_level(d) * BALANCE.initiative_per_load
@@ -79,10 +79,10 @@ static func armor(d: FighterDef) -> int:
 	return sum
 
 
-static func block(d: FighterDef) -> int:
+static func shield(d: FighterDef) -> int:
 	var sum := 0
 	for g in d.gear:
-		sum += g.block
+		sum += g.shield
 	return sum
 
 
@@ -111,14 +111,16 @@ static func has_style(d: FighterDef, style: FighterDef.Style) -> bool:
 	return d.style == style and style_active(d)
 
 
+static func load_text(d: FighterDef) -> String:
+	return FightTexts.of("load_%d" % load_level(d))
+
+
 static func style_text(d: FighterDef) -> String:
-	match d.style:
-		FighterDef.Style.DODGER:
-			return "Раз в раунд полностью уходит от удара (не со спины). Броня до %d кг." % int(BALANCE.armor_limit_kg)
-		FighterDef.Style.BRUTE:
-			return "Мощный удар пробивает щит. Нужно двуручное оружие."
-		FighterDef.Style.STALWART:
-			return "Первый пропущенный удар за раунд слабее на %d. Броня тяжелее %d кг." % [
-				BALANCE.stalwart_reduction, int(BALANCE.armor_limit_kg)]
-		_:
-			return ""
+	var key: String = {
+		FighterDef.Style.DODGER: "style_dodger_hint",
+		FighterDef.Style.BRUTE: "style_brute_hint",
+		FighterDef.Style.STALWART: "style_stalwart_hint",
+	}.get(d.style, "")
+	if key == "":
+		return ""
+	return FightTexts.of(key, {"limit": int(BALANCE.armor_limit_kg), "bonus": BALANCE.stalwart_reduction})

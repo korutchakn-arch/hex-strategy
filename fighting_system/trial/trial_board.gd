@@ -124,12 +124,9 @@ func _play_hit(hit: Dictionary) -> void:
 		target["hp"] = maxi(0, int(target["hp"]) - int(hit["damage"]))
 		var text := "−%d" % hit["damage"]
 		var color := Color(1.0, 0.45, 0.35)
-		if hit["defense"] == "dodge":
-			text = "уворот"
+		if hit["reaction"] == "dodge":
+			text = FightTexts.word("technique_dodge")
 			color = Color(0.6, 0.95, 0.6)
-		elif hit["damage"] == 0:
-			text = "отбито"
-			color = Color(0.8, 0.85, 0.95)
 		_float(hit["target"], text, color))
 	tween.tween_method(put, home.lerp(there, 0.4), home, 0.15)
 	tween.tween_interval(0.25)

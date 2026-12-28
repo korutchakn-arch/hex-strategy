@@ -8,9 +8,9 @@ const PRESETS: Array[FighterDef] = [
 	preload("res://fighting_system/data/fighters/stalwart.tres"),
 ]
 const FIELD_RADIUS := 4
-const MIN_ATTRIBUTE := 5
+const MIN_ATTRIBUTE := 4
 const MAX_ATTRIBUTE := 18
-const ATTRIBUTES := [["strength", "Сила"], ["agility", "Ловкость"], ["constitution", "Телосложение"]]
+const ATTRIBUTES: Array[String] = ["strength", "agility", "constitution", "attack", "defense"]
 
 const GOLD := Color(0.85, 0.71, 0.35)
 const TEXT := Color(0.9, 0.88, 0.82)
@@ -115,36 +115,41 @@ func _setup_card(index: int) -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 5)
 	panel.add_child(col)
-	col.add_child(_label(d.display_name, 24, GOLD, true))
+	col.add_child(_label(d.title(), 24, GOLD, true))
 	var perk := _label(FightStats.style_text(d), 14, TEXT if FightStats.style_active(d) else Color(0.95, 0.45, 0.4))
 	perk.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	perk.custom_minimum_size.y = 42
 	col.add_child(perk)
-	for attribute: Array in ATTRIBUTES:
+	for attribute in ATTRIBUTES:
 		var row := HBoxContainer.new()
-		var title := _label(attribute[1], 17, TEXT)
+		var title := _label(FightTexts.of(attribute), 17, TEXT)
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(title)
-		var value: int = d.get(attribute[0])
+		var value: int = d.get(attribute)
 		for change: int in [-1, 1]:
 			if change == 1:
 				var number := _label(str(value), 19, GOLD, true)
 				number.custom_minimum_size.x = 34
 				row.add_child(number)
 			var b := _button("+" if change == 1 else "−", func() -> void:
-				d.set(attribute[0], clampi(value + change, MIN_ATTRIBUTE, MAX_ATTRIBUTE))
+				d.set(attribute, clampi(value + change, MIN_ATTRIBUTE, MAX_ATTRIBUTE))
 				_show_setup())
-			b.custom_minimum_size = Vector2(38, 32)
+			b.custom_minimum_size = Vector2(36, 26)
+			b.add_theme_font_size_override("font_size", 14)
 			row.add_child(b)
 		col.add_child(row)
-	col.add_child(_label("Сумма атрибутов: %d" % (d.strength + d.agility + d.constitution), 14, DIM))
-	col.add_child(_label("Здоровье %d · выносливость %d" % [FightStats.max_hp(d), FightStats.max_stamina(d)], 15, TEXT))
-	col.add_child(_label("Атака %d · урон %d · защита %d · щит %d · броня %d" % [
-		FightStats.attack(d), FightStats.damage(d), FightStats.guard(d), FightStats.block(d), FightStats.armor(d)], 15, TEXT))
-	col.add_child(_label("Ход %d · очередь %d" % [FightStats.move(d), FightStats.initiative(d)], 15, TEXT))
-	col.add_child(_label("Несёт %s кг: %s (свободно до %s)" % [_kg(FightStats.weight(d)),
-		FightStats.LOAD_NAMES[FightStats.load_level(d)], _kg(FightStats.free_weight(d))], 15, TEXT))
-	var gear := _label(", ".join(d.gear.map(func(g: FightGear) -> String: return g.display_name)), 14, DIM)
+	col.add_child(_label("Сумма: атрибуты %d, боевые %d" % [
+		d.strength + d.agility + d.constitution, d.attack + d.defense], 14, DIM))
+	col.add_child(_label("%s · %s" % [_stat("health", FightStats.max_hp(d)),
+		_stat("stamina", FightStats.max_stamina(d))], 15, TEXT))
+	col.add_child(_label("%s · %s · %s" % [_stat("damage", FightStats.damage(d)),
+		_stat("armor", FightStats.armor(d)), _stat("move", FightStats.move(d))], 15, TEXT))
+	col.add_child(_label("%s · %s +%d" % [_stat("initiative", FightStats.initiative(d)),
+		FightTexts.of("shield"), FightStats.shield(d)], 15, TEXT))
+	var burden := FightStats.load_level(d)
+	col.add_child(_label("%s кг из %s, %s%s" % [_kg(FightStats.weight(d)), _kg(FightStats.free_weight(d)),
+		FightStats.load_text(d), ": атака и защита −%d" % burden if burden > 0 else ""], 15, TEXT))
+	var gear := _label(", ".join(d.gear.map(func(g: FightGear) -> String: return g.title())), 14, DIM)
 	gear.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(gear)
 	var sides := HBoxContainer.new()
@@ -160,6 +165,10 @@ func _setup_card(index: int) -> Control:
 		sides.add_child(check)
 	col.add_child(sides)
 	return panel
+
+
+static func _stat(key: String, value: int) -> String:
+	return "%s %d" % [FightTexts.of(key), value]
 
 
 static func _kg(value: float) -> String:
@@ -216,18 +225,16 @@ func _build_fight_screen() -> void:
 	var maneuvers := HFlowContainer.new()
 	maneuvers.custom_minimum_size.x = 830
 	actions.add_child(maneuvers)
-	for id: int in FightMoves.MANEUVER_NAMES:
-		var b := _action_button(FightMoves.MANEUVER_NAMES[id], FightMoves.maneuver_hint(id, FightStats.BALANCE))
+	for id: int in FightMoves.MANEUVERS:
+		var b := _action_button(FightMoves.maneuver_name(id), FightMoves.maneuver_hint(id, FightStats.BALANCE))
 		b.pressed.connect(func() -> void: _do(FightCommand.maneuver(id)))
 		_maneuver_buttons[id] = b
 		maneuvers.add_child(b)
 	var techniques := HBoxContainer.new()
 	actions.add_child(techniques)
-	for id: int in FightMoves.TECHNIQUE_NAMES:
-		if id == FightMoves.Technique.NONE:
-			continue
+	for id: int in FightMoves.TECHNIQUES:
 		var cost := FightMoves.technique_cost(id, FightStats.BALANCE)
-		var b := _action_button("%s (%d)" % [FightMoves.TECHNIQUE_NAMES[id], cost],
+		var b := _action_button("%s (%d)" % [FightMoves.technique_name(id), cost],
 			"Тратит %d выносливости. %s" % [cost, FightMoves.technique_hint(id, FightStats.BALANCE)])
 		b.pressed.connect(func() -> void:
 			var off := fight.active().technique == id
@@ -348,7 +355,7 @@ func _refresh() -> void:
 		_turn_label.text = "Бой окончен, раунд %d" % fight.round_number
 	else:
 		_turn_label.text = "Раунд %d · %s: %s" % [fight.round_number,
-			"твой ход" if fight.active().side == 0 else "ход врага", fight.active().def.display_name]
+			"твой ход" if fight.active().side == 0 else "ход врага", fight.active().def.title()]
 	for side in 2:
 		for child in _cards[side].get_children():
 			child.queue_free()
@@ -380,9 +387,9 @@ func _refresh_buttons() -> void:
 		var b := FightStats.BALANCE
 		var dodger := FightStats.has_style(f.def, FighterDef.Style.DODGER)
 		_defense_button.set_pressed_no_signal(f.defense_ready)
-		_defense_button.text = "Уворот (%d)" % b.dodge_cost if dodger else "Отчаянная защита (%d)" % b.desperate_cost
-		_defense_button.tooltip_text = "Наготове: первый опасный удар за раунд, кроме удара со спины, %s." % (
-			"пройдёт мимо" if dodger else "встретит защиту +%d" % b.desperate_bonus)
+		var key := "technique_dodge" if dodger else "technique_desperate"
+		_defense_button.text = "%s (%d)" % [FightTexts.of(key), b.dodge_cost if dodger else b.desperate_cost]
+		_defense_button.tooltip_text = FightTexts.of(key + "_hint", {"bonus": b.desperate_bonus})
 
 
 func _fighter_card(f: Fighter) -> Control:
@@ -392,13 +399,16 @@ func _fighter_card(f: Fighter) -> Control:
 	panel.add_child(col)
 	var color: Color = FightTrialBoard.SIDE_COLORS[f.side].lightened(0.3)
 	if not f.is_alive():
-		col.add_child(_label(f.def.display_name + ": выбыл", 15, DIM))
+		col.add_child(_label(f.def.title() + ": выбыл", 15, DIM))
 		return panel
 	var active := fight.active() == f
-	col.add_child(_label(("▶ " if active else "") + f.def.display_name, 17, GOLD if active else color))
-	col.add_child(_label("Здоровье %d/%d" % [f.hp, FightStats.max_hp(f.def)], 14, TEXT))
-	col.add_child(_label("Выносливость %d/%d · атака %d" % [f.stamina, FightStats.max_stamina(f.def), FightStats.attack(f.def)], 14, TEXT))
-	col.add_child(_label("Защита %d · щит %d · броня %d" % [f.guard, f.block, FightStats.armor(f.def)], 14, TEXT))
+	col.add_child(_label(("▶ " if active else "") + f.def.title(), 17, GOLD if active else color))
+	col.add_child(_label("%s %d/%d" % [FightTexts.of("health"), f.hp, FightStats.max_hp(f.def)], 14, TEXT))
+	col.add_child(_label("%s %d/%d" % [FightTexts.of("stamina"), f.stamina, FightStats.max_stamina(f.def)], 14, TEXT))
+	col.add_child(_label("%s · %s" % [_stat("attack", FightStats.attack(f.def)),
+		_stat("defense", FightingSystem.defense_against(f, FightingSystem.Arc.FRONT))], 14, TEXT))
+	col.add_child(_label("%s · %s" % [_stat("damage", FightStats.damage(f.def)),
+		_stat("armor", FightStats.armor(f.def))], 14, TEXT))
 	var state := _state_text(f)
 	if state != "":
 		var note := _label(state, 13, Color(0.95, 0.8, 0.5))
@@ -412,16 +422,16 @@ func _state_text(f: Fighter) -> String:
 	if fight.active() != f:
 		match f.maneuver:
 			FightMoves.Maneuver.ALL_OUT_ATTACK: parts.append("открыт")
-			FightMoves.Maneuver.ALL_OUT_DEFENSE: parts.append("в глухой защите")
-			FightMoves.Maneuver.WAIT:
-				if f.waiting:
-					parts.append("ждёт")
+			FightMoves.Maneuver.ALL_OUT_DEFENSE: parts.append(FightTexts.word("maneuver_all_out_defense"))
+			FightMoves.Maneuver.COUNTER:
+				if f.countering:
+					parts.append(FightTexts.word("maneuver_counter"))
 	if f.defense_ready and not f.defense_used:
 		if FightStats.has_style(f.def, FighterDef.Style.DODGER):
 			if f.stamina >= FightStats.BALANCE.dodge_cost:
-				parts.append("уворот готов")
+				parts.append(FightTexts.word("technique_dodge") + " наготове")
 		elif f.stamina >= FightStats.BALANCE.desperate_cost:
-			parts.append("отчаянная защита готова")
+			parts.append(FightTexts.word("technique_desperate") + " наготове")
 	if f.feint_penalty > 0:
 		parts.append("обманут: −%d защиты на один удар" % f.feint_penalty)
 	return ", ".join(parts)
@@ -442,7 +452,7 @@ func _update_hint() -> void:
 	else:
 		var f := fight.active()
 		_hint.text = "%s: %s\nЛКМ: идти или бить. ПКМ по клетке или Q и E: повернуться. Зелёный край клетки перёд, жёлтый бок, красный спина." % [
-			FightMoves.MANEUVER_NAMES[f.maneuver], FightMoves.maneuver_hint(f.maneuver, FightStats.BALANCE)]
+			FightMoves.maneuver_name(f.maneuver), FightMoves.maneuver_hint(f.maneuver, FightStats.BALANCE)]
 
 
 ## Исход считают сами правила на копии боя, поэтому подсказка всегда точна.
@@ -469,34 +479,35 @@ func _move_preview(cell: Vector2i) -> String:
 	for event: Dictionary in FightingSystem.execute(sim, FightCommand.move(cell))["events"]:
 		if event["type"] == "hit":
 			parts.append("%s ударит %s: −%d" % [
-				fight.fighters[event["attacker"]].def.display_name, event["reason"], event["damage"]])
+				fight.fighters[event["attacker"]].def.title(), event["reason"], event["damage"]])
 	return "ЛКМ: идти. " + ("Никто не ударит по дороге." if parts.is_empty() else ". ".join(parts))
 
 
 static func _hit_text(hit: Dictionary) -> String:
-	var parts: PackedStringArray = []
-	if hit["defense"] == "dodge":
-		return "Удар %d %s: цель увернётся." % [hit["raw"], FightingSystem.ARC_NAMES[hit["arc"]]]
-	for part: Array in [["block", "щит"], ["guard", "защита"], ["armor", "броня"], ["toughness", "стойкость"]]:
-		if hit[part[0]] > 0:
-			parts.append("%s −%d" % [part[1], hit[part[0]]])
-	var text := "Удар %d %s" % [hit["raw"], FightingSystem.ARC_NAMES[hit["arc"]]]
-	if hit["feint"] > 0:
-		text += ", финт −%d к защите" % hit["feint"]
+	var arc: String = FightingSystem.ARC_NAMES[hit["arc"]]
+	if hit["reaction"] == "dodge":
+		return "Удар %s: цель увернётся." % arc
+	var text := "Удар %s, %s %d, %s врага %d" % [
+		arc, FightTexts.word("attack"), hit["attack"], FightTexts.word("defense"), hit["defense"]]
 	if hit["exposed"]:
-		text += ", цель открыта"
-	if hit["defense"] == "desperate":
-		text += ", отчаянная защита"
-	if not parts.is_empty():
-		text += ": " + ", ".join(parts)
-	return text + ". Урон %d." % hit["damage"]
+		text += " (цель открыта)"
+	if hit["feint"] > 0:
+		text += " (финт −%d)" % hit["feint"]
+	if hit["reaction"] == "desperate":
+		text += " (%s)" % FightTexts.word("technique_desperate")
+	text += ": %d × %d%% = %d" % [hit["raw"], hit["percent"], hit["force"]]
+	if hit["armor"] > 0:
+		text += ", %s −%d" % [FightTexts.word("armor"), hit["armor"]]
+	if hit["toughness"] > 0:
+		text += ", %s −%d" % [FightTexts.word("toughness"), hit["toughness"]]
+	return text + ". %s %d." % [FightTexts.of("damage"), hit["damage"]]
 
 
 # --- Журнал ---
 
 func _name(id: int) -> String:
 	var f := fight.fighters[id]
-	return "[color=#%s]%s[/color]" % [FightTrialBoard.SIDE_COLORS[f.side].lightened(0.3).to_html(false), f.def.display_name]
+	return "[color=#%s]%s[/color]" % [FightTrialBoard.SIDE_COLORS[f.side].lightened(0.3).to_html(false), f.def.title()]
 
 
 func _log_line(text: String) -> void:
@@ -507,9 +518,9 @@ func _log_plan(f: Fighter, plan: Array[FightCommand]) -> void:
 	var names: PackedStringArray = []
 	for cmd in plan:
 		if cmd.kind == FightCommand.Kind.MANEUVER:
-			names.append(FightMoves.MANEUVER_NAMES[cmd.value])
+			names.append(FightMoves.maneuver_name(cmd.value))
 		elif cmd.kind == FightCommand.Kind.TECHNIQUE and cmd.value != FightMoves.Technique.NONE:
-			names.append(FightMoves.TECHNIQUE_NAMES[cmd.value])
+			names.append(FightMoves.technique_name(cmd.value))
 	_log_line("%s: %s" % [_name(f.id), " + ".join(names)])
 
 

@@ -15,9 +15,12 @@ var stamina: int
 ## Выносливость, отложенная на выбранный, но ещё не выполненный приём.
 ## Защита её не трогает, поэтому обещанный приём всегда можно закончить.
 var reserved: int = 0
-## Остаток защиты и блока щитом до начала своего следующего хода.
-var guard: int
-var block: int
+## Сколько ударов принято с начала своего хода: каждый сбивает защиту.
+var hits_taken: int = 0
+## Тотальная защита действует до своего следующего хода.
+var bracing: bool = false
+## Встречный удар готов: его получит первый, кто подойдёт спереди.
+var countering: bool = false
 ## Манёвр, выбранный на последнем своём ходу. Действует до следующего хода.
 var maneuver: int = FightMoves.Maneuver.ATTACK
 var technique: int = FightMoves.Technique.NONE
@@ -25,11 +28,10 @@ var technique: int = FightMoves.Technique.NONE
 var defense_ready: bool = true
 var defense_used: bool = false
 var stalwart_used: bool = false
-## Удары в чужой ход: один вдогонку за раунд и один по «Ожиданию».
+## Один удар вдогонку за раунд.
 var pursuit_left: int = 1
-var waiting: bool = false
-## Сколько ходов подряд ожидание ничего не дало (ИИ по нему теряет терпение).
-var idle_waits: int = 0
+## Сколько ходов подряд бойца не касались удары (ИИ по нему теряет терпение).
+var idle_turns: int = 0
 ## Бойца обманули финтом: штраф его защите на один следующий удар любого врага.
 ## feint_by — кто обманул, feint_turns — сколько ещё концов его хода штраф живёт.
 var feint_penalty: int = 0
@@ -45,8 +47,6 @@ func _init(fighter_def: FighterDef, fighter_side: int, at: Vector2i, look: int) 
 	facing = look
 	hp = FightStats.max_hp(def)
 	stamina = FightStats.max_stamina(def)
-	guard = FightStats.guard(def)
-	block = FightStats.block(def)
 
 
 func is_alive() -> bool:
@@ -60,8 +60,8 @@ func spare_stamina() -> int:
 
 func copy() -> Fighter:
 	var f := Fighter.new(def, side, coord, facing)
-	for key: String in ["id", "turn_start", "hp", "stamina", "reserved", "guard", "block", "maneuver", "technique",
-			"defense_ready", "defense_used", "stalwart_used", "pursuit_left", "waiting", "idle_waits",
+	for key: String in ["id", "turn_start", "hp", "stamina", "reserved", "hits_taken", "bracing", "countering", "maneuver", "technique",
+			"defense_ready", "defense_used", "stalwart_used", "pursuit_left", "idle_turns",
 			"feint_penalty", "feint_by", "feint_turns"]:
 		f.set(key, get(key))
 	return f

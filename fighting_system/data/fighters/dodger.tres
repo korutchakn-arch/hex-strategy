@@ -7,9 +7,11 @@
 
 [resource]
 script = ExtResource("1")
-display_name = "Ловкач"
+id = "dodger"
 strength = 8
 agility = 15
 constitution = 10
+attack = 14
+defense = 10
 style = 1
 gear = Array[ExtResource("2")]([ExtResource("g0"), ExtResource("g1")])

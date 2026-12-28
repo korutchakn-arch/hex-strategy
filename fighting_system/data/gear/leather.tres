@@ -4,6 +4,6 @@
 
 [resource]
 script = ExtResource("1")
-display_name = "Кожаная куртка"
+id = "leather"
 weight = 6.0
 armor = 1

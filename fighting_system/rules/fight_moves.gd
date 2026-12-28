@@ -1,56 +1,47 @@
 class_name FightMoves
 extends RefCounted
-## Словарь манёвров (один на ход, бесплатно) и приёмов (за выносливость).
+## Список манёвров (один на ход, бесплатно) и приёмов (за выносливость).
+## Названия и подсказки лежат в data/texts.tres.
 
-enum Maneuver { ATTACK, ON_THE_MOVE, ALL_OUT_ATTACK, ALL_OUT_DEFENSE, FEINT, WAIT, REST }
+enum Maneuver { ATTACK, ON_THE_MOVE, ALL_OUT_ATTACK, ALL_OUT_DEFENSE, FEINT, COUNTER, REST }
 enum Technique { NONE, RUSH, POWER, FLURRY }
 
-const MANEUVER_NAMES := {
-	Maneuver.ATTACK: "Атака",
-	Maneuver.ON_THE_MOVE: "На ходу",
-	Maneuver.ALL_OUT_ATTACK: "Тотальная атака",
-	Maneuver.ALL_OUT_DEFENSE: "Тотальная защита",
-	Maneuver.FEINT: "Финт",
-	Maneuver.WAIT: "Ожидание",
-	Maneuver.REST: "Передышка",
+## Ключи текстов в FightTexts.
+const MANEUVERS := {
+	Maneuver.ATTACK: "maneuver_attack",
+	Maneuver.ON_THE_MOVE: "maneuver_on_the_move",
+	Maneuver.ALL_OUT_ATTACK: "maneuver_all_out_attack",
+	Maneuver.ALL_OUT_DEFENSE: "maneuver_all_out_defense",
+	Maneuver.FEINT: "maneuver_feint",
+	Maneuver.COUNTER: "maneuver_counter",
+	Maneuver.REST: "maneuver_rest",
+}
+const TECHNIQUES := {
+	Technique.RUSH: "technique_rush",
+	Technique.POWER: "technique_power",
+	Technique.FLURRY: "technique_flurry",
 }
 
-const TECHNIQUE_NAMES := {
-	Technique.NONE: "Без приёма",
-	Technique.RUSH: "Героический рывок",
-	Technique.POWER: "Мощный удар",
-	Technique.FLURRY: "Шквал ударов",
-}
+
+static func maneuver_name(id: int) -> String:
+	return FightTexts.of(MANEUVERS[id])
 
 
 static func maneuver_hint(id: int, b: FightBalance) -> String:
+	var bonus := 0
 	match id:
-		Maneuver.ATTACK:
-			return "Шаг на 1 клетку и удар в полную силу."
-		Maneuver.ON_THE_MOVE:
-			return "Весь ход и удар вполсилы. Уходя от врага, получишь удар вдогонку."
-		Maneuver.ALL_OUT_ATTACK:
-			return "До 2 клеток и удар +%d. До своего следующего хода ты без защиты, щита и уворота." % b.all_out_attack_bonus
-		Maneuver.ALL_OUT_DEFENSE:
-			return "Шаг на 1 клетку, без удара. Защита +%d до своего следующего хода." % b.all_out_defense_bonus
-		Maneuver.FEINT:
-			return "Шаг на 1 клетку и обман врага рядом, если твоя атака выше его атаки. Разница снизит его защиту на один следующий удар, твой или союзника."
-		Maneuver.WAIT:
-			return "Шаг на 1 клетку и ждать. Первый враг, который подойдёт к тебе спереди, сразу получит удар."
-		_:
-			return "Стоять без удара и вернуть %d выносливости." % b.rest_stamina
+		Maneuver.ALL_OUT_ATTACK: bonus = b.all_out_attack_bonus
+		Maneuver.ALL_OUT_DEFENSE: bonus = b.all_out_defense_bonus
+		Maneuver.REST: bonus = b.rest_stamina
+	return FightTexts.of(MANEUVERS[id] + "_hint", {"bonus": bonus})
+
+
+static func technique_name(id: int) -> String:
+	return FightTexts.of(TECHNIQUES[id])
 
 
 static func technique_hint(id: int, b: FightBalance) -> String:
-	match id:
-		Technique.RUSH:
-			return "Весь ход и удар без штрафа. Уходя от врага, получишь удар вдогонку."
-		Technique.POWER:
-			return "Удар +%d. У силача с двуручным оружием щит от него не спасает." % b.power_bonus
-		Technique.FLURRY:
-			return "Два удара подряд."
-		_:
-			return ""
+	return FightTexts.of(TECHNIQUES[id] + "_hint", {"bonus": b.power_bonus})
 
 
 static func technique_cost(id: int, b: FightBalance) -> int:

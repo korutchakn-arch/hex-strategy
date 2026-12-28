@@ -5,7 +5,7 @@
 
 [resource]
 script = ExtResource("1")
-display_name = "Двуручный топор"
+id = "great_axe"
 weight = 5.0
 damage = 8
 two_handed = true

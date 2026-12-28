@@ -17,7 +17,9 @@ func _gear(props: Dictionary) -> FightGear:
 	return g
 
 
-func _def(strength := 10, agility := 10, constitution := 10, gear: Array[FightGear] = []) -> FighterDef:
+## Атака 10 против защиты 10 даёт ровно 100% урона, оружие 8.
+func _def(strength := 10, agility := 10, constitution := 10, gear: Array[FightGear] = [],
+		attack := 10, defense := 10) -> FighterDef:
 	var d := FighterDef.new()
 	d.strength = strength
 	d.agility = agility
@@ -25,6 +27,8 @@ func _def(strength := 10, agility := 10, constitution := 10, gear: Array[FightGe
 	if gear.is_empty():
 		gear = [_gear({"damage": 8})]
 	d.gear = gear
+	d.attack = attack
+	d.defense = defense
 	return d
 
 
@@ -37,6 +41,10 @@ func _duel(first: FighterDef, second: FighterDef, distance := 1) -> Fight:
 	fight.add(Fighter.new(second, 1, Vector2i(distance, 0), 3))
 	FightingSystem.start(fight)
 	return fight
+
+
+func _skilled(attack: int, agility := 10, defense := 10) -> FighterDef:
+	return _def(10, agility, 10, [], attack, defense)
 
 
 func _do(fight: Fight, cmd: FightCommand) -> Array[Dictionary]:
@@ -54,20 +62,15 @@ func test_each_attribute_gives_its_own_numbers() -> void:
 	var strong := _def(12)
 	assert_eq(FightStats.damage(strong), FightStats.damage(base) + 2)
 	assert_gt(FightStats.free_weight(strong), FightStats.free_weight(base))
-	assert_eq(FightStats.guard(strong), FightStats.guard(base))
 	var quick := _def(10, 12)
-	assert_eq(FightStats.guard(quick), FightStats.guard(base) + 2)
 	assert_gt(FightStats.initiative(quick), FightStats.initiative(base))
-	assert_eq(FightStats.damage(quick), FightStats.damage(base))
+	assert_eq(FightStats.damage(quick), FightStats.damage(base), "ближний урон только от силы")
 	var tough := _def(10, 10, 12)
 	assert_gt(FightStats.max_hp(tough), FightStats.max_hp(base))
 	assert_gt(FightStats.max_stamina(tough), FightStats.max_stamina(base))
-
-
-func test_finesse_weapon_uses_agility() -> void:
-	var d := _def(8, 14, 10, [_gear({"damage": 5, "finesse": true})])
-	assert_eq(FightStats.damage(d), 9)
-
+	for d: FighterDef in [strong, quick, tough]:
+		assert_eq(FightStats.attack(d), 10, "атака не зависит от атрибутов")
+		assert_eq(FightStats.defense(d), 10, "защита не зависит от атрибутов")
 
 func test_load_steps_slow_down_and_strength_helps() -> void:
 	var level := func(strength: int, kg: float) -> int:
@@ -78,7 +81,7 @@ func test_load_steps_slow_down_and_strength_helps() -> void:
 	assert_eq(level.call(10, 100.0), 3)
 	var heavy := _def(10, 10, 10, [_gear({"weight": 31.0})])
 	assert_eq(FightStats.move(heavy), b.base_move - 2)
-	assert_eq(FightStats.guard(heavy), FightStats.guard(_def()) - 2 * b.guard_per_load)
+	assert_eq(FightStats.defense(heavy), FightStats.defense(_def()) - 2 * b.defense_per_load)
 
 
 func test_arcs() -> void:
@@ -87,45 +90,61 @@ func test_arcs() -> void:
 	assert_eq(arcs, [0, 0, 1, 2, 1, 0])
 
 
-func test_guard_is_spent_and_refilled_on_own_turn() -> void:
+func test_attack_minus_defense_changes_damage_in_percent() -> void:
+	var target := Fighter.new(_def(), 1, Vector2i(1, 0), 3)
+	target.defense_ready = false
+	for difference: int in [-4, 0, 4]:
+		var attacker := Fighter.new(_skilled(10 + difference), 0, Vector2i.ZERO, 0)
+		var hit := FightingSystem.forecast(attacker, target)
+		assert_eq(hit["percent"], 100 + difference * b.percent_per_point)
+		assert_eq(hit["damage"], roundi(8 * hit["percent"] / 100.0))
+
+
+func test_every_hit_wounds() -> void:
+	var weak := Fighter.new(_def(1, 10, 10, [_gear({"damage": 1})], 1), 0, Vector2i.ZERO, 0)
+	var fortress := Fighter.new(_def(20, 10, 10, [_gear({"armor": 50, "shield": 25, "weight": 16.0})], 10, 25), 1, Vector2i(1, 0), 3)
+	fortress.def.style = FighterDef.Style.STALWART
+	fortress.bracing = true
+	assert_eq(FightingSystem.forecast(weak, fortress)["percent"], b.min_percent)
+	assert_eq(FightingSystem.forecast(weak, fortress)["damage"], 1)
+
+
+func test_each_hit_taken_wears_defense_until_own_turn() -> void:
 	var fight := _duel(_def(10, 12), _def())
 	var target := fight.fighters[1]
 	target.defense_ready = false
-	var hit: Dictionary = _hits(_do(fight, FightCommand.strike(1)))[0]
-	assert_eq(hit["guard"], 4)
-	assert_eq(hit["damage"], 4)
-	assert_eq(target.guard, 0)
+	_do(fight, FightCommand.strike(1))
+	assert_eq(FightingSystem.defense_against(target, FightingSystem.Arc.FRONT), 10 - b.defense_per_hit_taken)
 	_do(fight, FightCommand.end())
 	assert_eq(fight.active(), target)
-	assert_eq(target.guard, 4)
-
+	assert_eq(FightingSystem.defense_against(target, FightingSystem.Arc.FRONT), 10)
 
 func test_flank_halves_defense_and_back_ignores_it() -> void:
-	var fight := _duel(_def(10, 12), _def(10, 16))
-	var target := fight.fighters[1]
+	var target := Fighter.new(_def(10, 10, 10, [_gear({"damage": 8, "shield": 4})]), 1, Vector2i(1, 0), 3)
 	target.defense_ready = false
-	var attacker := fight.fighters[0]
-	assert_eq(FightingSystem.forecast(attacker, target)["damage"], 0)
+	var attacker := Fighter.new(_def(), 0, Vector2i.ZERO, 0)
+	assert_eq(FightingSystem.forecast(attacker, target)["defense"], 14)
 	target.facing = 1
-	attacker.turn_start = attacker.coord
-	assert_eq(FightingSystem.forecast(attacker, target)["damage"], 4)
+	assert_eq(FightingSystem.forecast(attacker, target)["defense"], 7)
 	target.facing = 0
-	assert_eq(FightingSystem.forecast(attacker, target)["damage"], 8)
+	assert_eq(FightingSystem.forecast(attacker, target)["defense"], 0)
 	# Начал ход перед лицом цели: за спину за один ход не забежать.
 	attacker.turn_start = Vector2i(2, 0)
 	assert_eq(FightingSystem.forecast(attacker, target)["arc"], FightingSystem.Arc.SIDE)
 
-
-func test_dodge_is_guaranteed_once_and_costs_stamina() -> void:
-	var fight := _duel(_def(14, 18), DODGER)
+func test_flurry_beats_dodge() -> void:
+	# Бьёт стойкий с его настоящими числами: первый удар мимо, второй ранит.
+	var fight := _duel(STALWART, DODGER)
+	while fight.active().id != 0:
+		_do(fight, FightCommand.end())
 	var target := fight.fighters[1]
 	_do(fight, FightCommand.technique(T.FLURRY))
 	var hits := _hits(_do(fight, FightCommand.strike(1)))
-	assert_eq(hits[0]["defense"], "dodge")
+	assert_eq(hits[0]["reaction"], "dodge")
 	assert_eq(hits[0]["damage"], 0)
-	assert_eq(hits[1]["defense"], "")
+	assert_eq(hits[1]["reaction"], "")
+	assert_gt(hits[1]["damage"], 0)
 	assert_eq(target.stamina, FightStats.max_stamina(DODGER) - b.dodge_cost)
-
 
 func test_dodge_needs_light_armor() -> void:
 	var heavy: FighterDef = DODGER.duplicate()
@@ -138,10 +157,11 @@ func test_brute_power_ignores_shield() -> void:
 	var attacker := Fighter.new(BRUTE, 0, Vector2i.ZERO, 0)
 	var target := Fighter.new(STALWART, 1, Vector2i(1, 0), 3)
 	target.defense_ready = false
-	assert_gt(FightingSystem.forecast(attacker, target)["block"], 0)
+	var shielded := FightStats.defense(STALWART) + FightStats.shield(STALWART)
+	assert_gt(FightStats.shield(STALWART), 0)
+	assert_eq(FightingSystem.forecast(attacker, target)["defense"], shielded)
 	attacker.technique = T.POWER
-	assert_eq(FightingSystem.forecast(attacker, target)["block"], 0)
-
+	assert_eq(FightingSystem.forecast(attacker, target)["defense"], FightStats.defense(STALWART))
 
 func test_stalwart_softens_only_first_hit() -> void:
 	var fight := _duel(_def(18, 18), STALWART)
@@ -173,7 +193,7 @@ func test_all_out_attack_leaves_open() -> void:
 	var hit: Dictionary = _hits(_do(fight, FightCommand.strike(1)))[0]
 	assert_eq(hit["raw"], 8 + b.all_out_attack_bonus)
 	_do(fight, FightCommand.end())
-	assert_eq(FightingSystem.forecast(fight.fighters[1], fight.fighters[0])["guard"], 0)
+	assert_eq(FightingSystem.forecast(fight.fighters[1], fight.fighters[0])["defense"], 0)
 
 
 func test_all_out_defense_and_rest() -> void:
@@ -182,7 +202,7 @@ func test_all_out_defense_and_rest() -> void:
 	_do(fight, FightCommand.maneuver(M.ALL_OUT_DEFENSE))
 	assert_ne(FightingSystem.validate(fight, FightCommand.strike(1)), "")
 	_do(fight, FightCommand.end())
-	assert_eq(me.guard, FightStats.guard(me.def) + b.all_out_defense_bonus)
+	assert_eq(FightingSystem.defense_against(me, FightingSystem.Arc.FRONT), 10 + b.all_out_defense_bonus)
 	_do(fight, FightCommand.end())
 	me.stamina = 0
 	_do(fight, FightCommand.maneuver(M.REST))
@@ -196,19 +216,18 @@ func _feint(fight: Fight) -> void:
 
 
 func test_feint_penalty_is_attack_difference() -> void:
-	var fight := _duel(_def(10, 14), _def(10, 11))
+	var fight := _duel(_skilled(14, 12), _skilled(11))
 	var target := fight.fighters[1]
 	target.defense_ready = false
 	_feint(fight)
 	assert_eq(target.feint_penalty, 3)
 	_do(fight, FightCommand.end())
 	_do(fight, FightCommand.end())
-	assert_eq(FightingSystem.forecast(fight.fighters[0], target)["guard"], FightStats.guard(target.def) - 3)
-
+	assert_eq(FightingSystem.forecast(fight.fighters[0], target)["defense"], 7)
 
 func test_feint_works_for_one_strike_of_any_ally() -> void:
-	var fight := _duel(_def(10, 14), _def(10, 11))
-	fight.add(Fighter.new(_def(10, 9), 0, Vector2i(1, -1), 5))
+	var fight := _duel(_skilled(14, 12), _skilled(11))
+	fight.add(Fighter.new(_skilled(9), 0, Vector2i(1, -1), 5))
 	fight.queue.insert(1, 2)
 	var target := fight.fighters[1]
 	target.defense_ready = false
@@ -218,34 +237,25 @@ func test_feint_works_for_one_strike_of_any_ally() -> void:
 	assert_eq(fight.active().id, 2)
 	var hit: Dictionary = _hits(_do(fight, FightCommand.strike(1)))[0]
 	assert_eq(hit["feint"], 3)
-	assert_eq(hit["guard"], 2)
+	assert_eq(hit["defense"], 7)
 	assert_eq(target.feint_penalty, 0)
 
-
 func test_feint_needs_higher_attack() -> void:
-	var fight := _duel(_def(10, 12), _def(10, 12))
+	var fight := _duel(_skilled(12, 12), _skilled(12))
 	_do(fight, FightCommand.maneuver(M.FEINT))
 	assert_ne(FightingSystem.validate(fight, FightCommand.strike(1)), "")
-	fight.fighters[0].def.weapon_skill = 2
+	fight.fighters[0].def.attack = 13
 	assert_eq(FightingSystem.validate(fight, FightCommand.strike(1)), "")
 
-
-func test_feint_extra_penalty_goes_to_shield_and_stops_dodge() -> void:
-	var shielded := Fighter.new(STALWART, 1, Vector2i(1, 0), 3)
-	shielded.defense_ready = false
-	shielded.feint_penalty = FightStats.guard(STALWART) + 1
+func test_feint_stops_dodge() -> void:
 	var attacker := Fighter.new(_def(18), 0, Vector2i.ZERO, 0)
-	var hit := FightingSystem.forecast(attacker, shielded)
-	assert_eq(hit["guard"], 0)
-	assert_eq(hit["block"], FightStats.block(STALWART) - 1)
 	var dodger := Fighter.new(DODGER, 1, Vector2i(1, 0), 3)
-	assert_eq(FightingSystem.forecast(attacker, dodger)["defense"], "dodge")
+	assert_eq(FightingSystem.forecast(attacker, dodger)["reaction"], "dodge")
 	dodger.feint_penalty = 1
-	assert_eq(FightingSystem.forecast(attacker, dodger)["defense"], "")
-
+	assert_eq(FightingSystem.forecast(attacker, dodger)["reaction"], "")
 
 func test_unused_feint_expires_after_next_turn() -> void:
-	var fight := _duel(_def(10, 14), _def(10, 11))
+	var fight := _duel(_skilled(14, 12), _skilled(11))
 	_feint(fight)
 	for i in 2:
 		_do(fight, FightCommand.end())
@@ -254,16 +264,16 @@ func test_unused_feint_expires_after_next_turn() -> void:
 	assert_eq(fight.fighters[1].feint_penalty, 0)
 
 
-func test_waiting_fighter_strikes_first() -> void:
+func test_counter_strikes_enemy_who_comes_close() -> void:
 	var fight := _duel(_def(10, 12), _def(), 3)
-	_do(fight, FightCommand.maneuver(M.WAIT))
+	_do(fight, FightCommand.maneuver(M.COUNTER))
+	assert_true(FightingSystem.reachable(fight).is_empty(), "без подшага")
 	_do(fight, FightCommand.end())
 	_do(fight, FightCommand.maneuver(M.ON_THE_MOVE))
 	var hits := _hits(_do(fight, FightCommand.move(Vector2i(1, 0))))
 	assert_eq(hits.size(), 1)
 	assert_eq(hits[0]["attacker"], 0)
-	assert_eq(hits[0]["reason"], "из ожидания")
-
+	assert_eq(hits[0]["reason"], "навстречу")
 
 func test_leaving_enemy_provokes_but_careful_step_does_not() -> void:
 	var fight := _duel(_def(10, 12), _def())
@@ -277,7 +287,7 @@ func test_defense_never_eats_stamina_of_chosen_technique() -> void:
 	var fight := _duel(_def(10, 12), _def(14), 3)
 	var me := fight.fighters[0]
 	me.stamina = b.rush_cost
-	fight.fighters[1].waiting = true
+	fight.fighters[1].countering = true
 	_do(fight, FightCommand.technique(T.RUSH))
 	_do(fight, FightCommand.move(Vector2i(2, 0)))
 	assert_eq(me.stamina, 0)
@@ -289,7 +299,7 @@ func test_death_on_own_turn_passes_turn() -> void:
 	fight.queue.append(2)
 	fight.fighters[0].hp = 1
 	fight.fighters[0].stamina = 0
-	fight.fighters[1].waiting = true
+	fight.fighters[1].countering = true
 	_do(fight, FightCommand.maneuver(M.ON_THE_MOVE))
 	_do(fight, FightCommand.move(Vector2i(2, 0)))
 	assert_false(fight.fighters[0].is_alive())
@@ -314,3 +324,24 @@ func test_ai_finishes_fight_and_replay_is_identical() -> void:
 		assert_eq(replay.fighters[f.id].hp, f.hp)
 		assert_eq(replay.fighters[f.id].coord, f.coord)
 		assert_gte(f.stamina, 0)
+
+
+func test_all_texts_are_filled_and_used() -> void:
+	var texts: FightTexts = load(FightTexts.PATH)
+	var gears: Array = []
+	for file in DirAccess.get_files_at("res://fighting_system/data/gear"):
+		gears.append(load("res://fighting_system/data/gear/" + file.trim_suffix(".remap")))
+	for property in texts.get_property_list():
+		if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE and property["type"] == TYPE_STRING:
+			assert_ne(texts.get(property["name"]), "", property["name"])
+	for id: int in FightMoves.MANEUVERS:
+		assert_ne(FightMoves.maneuver_name(id), "")
+		assert_false("{" in FightMoves.maneuver_hint(id, b), "число подставлено")
+	for id: int in FightMoves.TECHNIQUES:
+		assert_false("{" in FightMoves.technique_hint(id, b), "число подставлено")
+	for d: FighterDef in [DODGER, BRUTE, STALWART]:
+		assert_not_null(texts.get("fighter_" + d.id))
+		assert_false("{" in FightStats.style_text(d), "число подставлено")
+	assert_gt(gears.size(), 0)
+	for gear: FightGear in gears:
+		assert_not_null(texts.get("gear_" + gear.id), gear.id)

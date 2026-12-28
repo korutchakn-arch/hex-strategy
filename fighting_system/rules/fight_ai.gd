@@ -39,10 +39,10 @@ static func choose_turn(fight: Fight) -> Array[FightCommand]:
 static func _plans(fight: Fight) -> Array:
 	var plans := []
 	var me := fight.active()
-	for maneuver: int in FightMoves.MANEUVER_NAMES:
+	for maneuver: int in FightMoves.MANEUVERS:
 		var techniques := [T.NONE]
-		techniques.append_array(FightMoves.TECHNIQUE_NAMES.keys().filter(
-			func(t: int) -> bool: return t != T.NONE and FightMoves.allows_technique(maneuver, t)))
+		techniques.append_array(FightMoves.TECHNIQUES.keys().filter(
+			func(t: int) -> bool: return FightMoves.allows_technique(maneuver, t)))
 		for technique: int in techniques:
 			var setup: Array[FightCommand] = [FightCommand.maneuver(maneuver), FightCommand.technique(technique)]
 			var sim := fight.copy()
@@ -108,31 +108,29 @@ static func _score(fight: Fight, me: Fighter) -> float:
 			foe.maneuver = M.ON_THE_MOVE
 		var hit := FightingSystem.forecast(foe, threat)
 		threat.hp -= int(hit["damage"])
-		threat.stamina -= int(hit["defense_cost"])
-		threat.guard = maxi(0, threat.guard - int(hit["guard"]))
-		threat.block -= int(hit["block"])
-		threat.defense_used = threat.defense_used or hit["defense"] != ""
+		threat.stamina -= int(hit["reaction_cost"])
+		threat.hits_taken += 1
+		threat.defense_used = threat.defense_used or hit["reaction"] != ""
 		threat.feint_penalty = 0  # финт работает на один удар
 		if foe.feint_penalty > 0:
 			best_next = maxf(best_next, _ally_feint_gain(fight, me, foe))
-		if distance == 1 and me.waiting:
-			continue
 		# Что даст следующий удар по этому врагу (здесь виден смысл финта).
 		if distance <= 2:
 			var next_me := me.copy()
 			next_me.maneuver = M.ATTACK
 			next_me.technique = T.NONE
 			var next_hit := FightingSystem.forecast(next_me, foe)
-			best_next = maxf(best_next, int(next_hit["damage"]) + 1.2 * int(next_hit["defense_cost"]))
-	# Чем дольше все стоят и ждут, тем меньше боец боится ответа.
-	var caution := 1.0 / (1.0 + me.idle_waits)
+			best_next = maxf(best_next, int(next_hit["damage"]) + 1.2 * int(next_hit["reaction_cost"]))
+	# Чем дольше никто не бьёт, тем меньше боец боится ответа.
+	var patience := maxi(0, me.idle_turns - 1)
+	var caution := 1.0 / (1.0 + patience)
 	score -= caution * (0.8 * (me.hp - threat.hp) + 1.0 * (me.stamina - threat.stamina))
 	if threat.hp <= 0:
 		score -= 10.0 * caution
 	score += 0.6 * best_next
-	if me.waiting and nearest > 1 and nearest <= 5:
-		score += 0.3 * FightStats.damage(me.def) * caution - 1.5 * me.idle_waits
-	return score - 0.6 * nearest * (1 + me.idle_waits)
+	if me.countering and nearest > 1 and nearest <= 5:
+		score += 0.3 * FightStats.damage(me.def) * caution
+	return score - 0.6 * nearest * (1 + patience)
 
 
 ## Сколько лишнего урона нанесёт по обманутому врагу союзник, который до него дотянется.
