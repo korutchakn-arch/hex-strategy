@@ -27,6 +27,9 @@ var targeted := false:
 		targeted = value
 		queue_redraw()
 
+## Полоска здоровья над головой. В портретах её убирают: здоровье рядом.
+var show_labels := true
+
 ## Высота над клеткой во время прыжка и сплющивание при приземлении.
 var _lift := 0.0
 var _squash := 0.0
@@ -86,9 +89,7 @@ func _current_frame() -> int:
 	if not info["loop"]:
 		return mini(k, n - 1)
 	if _anim == "idle":
-		# Стойка туда-обратно: 0 1 2 1, без рывка с последнего кадра на первый.
-		var cycle := [0, 1, 2, 1]
-		return cycle[k % cycle.size()]
+		return CharacterSheet.idle_frame(_anim_time)
 	return k % n
 
 
@@ -263,6 +264,8 @@ func _draw_figure() -> void:
 
 
 func _draw_labels() -> void:
+	if not show_labels:
+		return
 	# Полоска здоровья над головой.
 	var ratio := clampf(float(unit.hp) / float(unit.def.max_hp), 0.0, 1.0)
 	var bar := Rect2(-15, -HEIGHT - 4, 30, 4)

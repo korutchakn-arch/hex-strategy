@@ -3,7 +3,7 @@ extends Node2D
 ## персонаж, что в бою) с кольцом в цвете игрока. Позицию каждый кадр берёт
 ## из состояния Squad. Без пака персонажей рисуется старый всадник со знаменем.
 
-## Кем отряд показан на карте. Пока у отряда нет своих бойцов, это мечник.
+## Отряд показан своим первым бойцом. Если бойцов нет, это мечник.
 const LEADER_DEF := preload("res://data/units/test_swordsman.tres")
 ## Запасная картинка, если пака персонажей нет (временная, см. AI_CONTENT.md).
 const FALLBACK_TEX := preload("res://assets/dark_fantasy/squad.png")
@@ -16,21 +16,63 @@ const SPRITE_SCALE := 0.42
 ## Затемнение, как у бойцов на арене.
 const SPRITE_TINT := Color(0.86, 0.85, 0.82)
 
+## Сколько кадров ходьбы проходит за единицу пути на карте. Шаг привязан к
+## пути, а не ко времени: в болоте и горах ноги идут медленнее, на ×2 и ×4
+## быстрее, и отряд не скользит. На равнине при ×1 это 14 кадров в секунду,
+## как в бою.
+const WALK_FRAMES_PER_UNIT := 14.0 / 90.0
+## Отряд стоит, если не сдвинулся за это время (в секундах): например, день
+## кончился посреди маршрута.
+const STAND_DELAY := 0.1
+
 var squad: Squad
 
 var _sheet: Texture2D = null
-var _anim_time := 0.0
+var _anim := "idle"
+var _idle_time := 0.0
+var _walk_frames := 0.0
+var _still_time := STAND_DELAY
+var _last_position := Vector2.INF
 var _dir: int = CharacterSheet.Dir.SE
 
 
 func _ready() -> void:
-	_sheet = CharacterSheet.build(CharacterSheet.parts_for(Unit.new(LEADER_DEF)))
+	_sheet = CharacterSheet.build(CharacterSheet.parts_for(_leader()))
 	set_process(_sheet != null)
 
 
+func _leader() -> Unit:
+	var alive := squad.group.alive_units() if squad != null else []
+	return alive[0] if not alive.is_empty() else Unit.new(LEADER_DEF)
+
+
 func _process(delta: float) -> void:
-	_anim_time += delta * Settings.game_speed
+	_idle_time += delta
+	_still_time += delta
+	animate()
 	queue_redraw()
+
+
+## Ходьба, пока отряд действительно двигается, иначе стойка.
+func animate() -> void:
+	if _last_position != Vector2.INF:
+		var moved := squad.position.distance_to(_last_position)
+		if moved > 0.0:
+			_still_time = 0.0
+			_walk_frames += moved * WALK_FRAMES_PER_UNIT
+	_last_position = squad.position
+	var anim := "walk" if _still_time < STAND_DELAY else "idle"
+	if anim != _anim:
+		_anim = anim
+		_idle_time = 0.0
+		if anim == "idle":
+			_walk_frames = 0.0
+
+
+func current_frame() -> int:
+	if _anim == "walk":
+		return int(_walk_frames) % CharacterSheet.frame_count("walk")
+	return CharacterSheet.idle_frame(_idle_time)
 
 
 func sync() -> void:
@@ -56,12 +98,9 @@ func _draw() -> void:
 func _draw_character(screen_dir: Vector2) -> void:
 	if screen_dir.length_squared() > 0.0001:
 		_dir = CharacterSheet.dir_from_vector(screen_dir)
-	var anim := "walk" if squad.is_moving() else "idle"
-	var info: Dictionary = CharacterSheet.ANIMS[anim]
-	var frame := int(_anim_time * float(info["fps"])) % CharacterSheet.frame_count(anim)
 	var size := Vector2.ONE * CharacterSheet.FRAME * SPRITE_SCALE
 	var rect := Rect2(-CharacterSheet.ANCHOR * SPRITE_SCALE, size)
-	draw_texture_rect_region(_sheet, rect, CharacterSheet.region(anim, _dir, frame), SPRITE_TINT)
+	draw_texture_rect_region(_sheet, rect, CharacterSheet.region(_anim, _dir, current_frame()), SPRITE_TINT)
 
 
 func _draw_fallback(screen_dir: Vector2) -> void:

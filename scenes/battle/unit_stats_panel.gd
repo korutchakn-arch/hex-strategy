@@ -52,7 +52,7 @@ func _ready() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	custom_minimum_size = Vector2(PANEL_WIDTH, 0)
-	add_theme_stylebox_override("panel", _panel_style())
+	add_theme_stylebox_override("panel", make_window_style())
 	_build()
 
 
@@ -148,7 +148,7 @@ func _refresh() -> void:
 	var is_player := group != null and group.controller == UnitGroup.Controller.PLAYER
 	var side_color: Color = BoardView.SIDE_COLORS[(group.side if group != null else 0) % BoardView.SIDE_COLORS.size()]
 
-	_name_label.text = unit.def.display_name
+	_name_label.text = unit.title()
 	_side_label.text = "Ваш отряд" if is_player else "Противник"
 	_side_label.add_theme_color_override("font_color", side_color.lightened(0.25))
 	_turn_tag.visible = active == unit
@@ -356,7 +356,7 @@ func _divider() -> Control:
 	return line
 
 
-func _panel_style() -> StyleBoxFlat:
+static func make_window_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = BG
 	style.border_color = GOLD_DIM

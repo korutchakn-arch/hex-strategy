@@ -5,6 +5,8 @@ extends RefCounted
 
 var id: int = -1
 var def: UnitDef
+## Имя бойца («Ганс»). Пусто, если имени нет: тогда показывается только класс.
+var unit_name: String = ""
 var hp: int
 ## Позиция на поле боя в осевых координатах (q, r).
 var coord: Vector2i
@@ -22,6 +24,13 @@ func _init(unit_def: UnitDef, at: Vector2i = Vector2i.ZERO, unit_id: int = -1) -
 	opportunity_attacks_left = unit_def.opportunity_attacks
 	for item in unit_def.starting_equipment:
 		equipment.equip(item)
+
+
+## Как боец подписан в интерфейсе: «Ганс, мечник» или просто «Мечник».
+func title() -> String:
+	if unit_name == "":
+		return def.display_name
+	return "%s, %s" % [unit_name, def.display_name.to_lower()]
 
 
 func is_alive() -> bool:

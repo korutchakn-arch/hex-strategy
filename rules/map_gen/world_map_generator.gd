@@ -417,6 +417,7 @@ static func _place_squads(map: WorldMap) -> void:
 		var squad := Squad.new(map.squads.size(), player, spot)
 		# Смотрим от края карты к её центру.
 		squad.facing = (map.size * 0.5 - squad.position).normalized()
+		SquadSetup.add_starting_units(squad, map.seed_value)
 		map.squads.append(squad)
 		map.fog.append(FogOfWar.new(player, map.regions.size()))
 	for player in map.fog.size():
