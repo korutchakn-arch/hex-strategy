@@ -7,3 +7,5 @@ export_presets.cfg
 assets/Characters Vol 1/
 assets/Nature Pack Vol 1/
 assets/Castle/
+# Копии картинок из редактора куклы бойца: оружие сделано из иконок PVGames.
+assets/unit_presets/
