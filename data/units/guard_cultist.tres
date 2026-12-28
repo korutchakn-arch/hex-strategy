@@ -6,7 +6,7 @@
 script = ExtResource("1_def")
 id = "guard_cultist"
 display_name = "Культист"
-max_hp = 18
+max_hp = 16
 attack = 5
 defense = 1
 initiative = 11

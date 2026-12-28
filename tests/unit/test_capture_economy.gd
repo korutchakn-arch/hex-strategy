@@ -186,3 +186,40 @@ func test_placeholder_art_is_listed_and_fits_atlas() -> void:
 		for part in def.sprite_body:
 			var tex: Texture2D = load(part.path_join(CharacterSheet.ATLAS_FILE))
 			assert_eq(tex.get_size(), Vector2(CharacterSheet.atlas_columns(), 8) * CharacterSheet.FRAME, file)
+
+
+## Баланс: полный отряд, который просто идёт вперёд и бьёт первого попавшегося,
+## должен брать любой объект. ИИ за игрока воюет лучше живого новичка, поэтому
+## по боям ИИ против ИИ судить нельзя.
+func test_plain_charge_beats_every_guard() -> void:
+	for id in ["lumber_mill", "ore_mine", "altar"]:
+		var guards: Array[UnitDef] = _object(id).def.guards
+		var wins := 0
+		for s in 8:
+			var battle := BattleSetup.create_battle(s * 31 + 3, "forest", guards)
+			for step in 700:
+				if BattleRules.is_finished(battle):
+					break
+				var by_ai := battle.group_of(battle.active_unit()).side == BattleSetup.SIDE_ENEMY
+				BattleRules.execute(battle, BattleAI.choose_command(battle) if by_ai else _charge(battle))
+			if BattleRules.winner_side(battle) == BattleSetup.SIDE_PLAYER:
+				wins += 1
+		assert_gte(wins, 7, "%s: побед %d из 8" % [id, wins])
+
+
+func _charge(battle: Battle) -> BattleCommand:
+	var unit := battle.active_unit()
+	var targets := BattleRules.attackable_targets(battle, unit)
+	if not targets.is_empty():
+		return AttackCommand.new(unit.id, targets[0].id)
+	var goal := battle.center_cell()
+	var nearest := 1000
+	for enemy in Vision.visible_enemies(battle, BattleSetup.SIDE_PLAYER):
+		if Hex.distance(unit.coord, enemy.coord) < nearest:
+			nearest = Hex.distance(unit.coord, enemy.coord)
+			goal = enemy.coord
+	var best := unit.coord
+	for cell: Vector2i in BattleRules.reachable_cells(battle, unit):
+		if Hex.distance(cell, goal) < Hex.distance(best, goal):
+			best = cell
+	return MoveCommand.new(unit.id, best) if best != unit.coord else WaitCommand.new(unit.id)
