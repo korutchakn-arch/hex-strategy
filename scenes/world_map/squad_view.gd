@@ -3,7 +3,7 @@ extends Node2D
 ## персонаж, что в бою) с кольцом в цвете игрока. Позицию каждый кадр берёт
 ## из состояния Squad. Без пака персонажей рисуется старый всадник со знаменем.
 
-## Кем отряд показан на карте. Пока у отряда нет своих бойцов, это мечник.
+## Отряд показан своим первым бойцом. Если бойцов нет, это мечник.
 const LEADER_DEF := preload("res://data/units/test_swordsman.tres")
 ## Запасная картинка, если пака персонажей нет (временная, см. AI_CONTENT.md).
 const FALLBACK_TEX := preload("res://assets/dark_fantasy/squad.png")
@@ -24,8 +24,13 @@ var _dir: int = CharacterSheet.Dir.SE
 
 
 func _ready() -> void:
-	_sheet = CharacterSheet.build(CharacterSheet.parts_for(Unit.new(LEADER_DEF)))
+	_sheet = CharacterSheet.build(CharacterSheet.parts_for(_leader()))
 	set_process(_sheet != null)
+
+
+func _leader() -> Unit:
+	var alive := squad.group.alive_units() if squad != null else []
+	return alive[0] if not alive.is_empty() else Unit.new(LEADER_DEF)
 
 
 func _process(delta: float) -> void:

@@ -9,6 +9,7 @@ const PLAYER := 0
 const FOG_UPDATE_INTERVAL := 0.1
 const SquadView := preload("res://scenes/world_map/squad_view.gd")
 const ClockPanel := preload("res://scenes/world_map/clock_panel.gd")
+const SquadPanel := preload("res://scenes/world_map/squad_panel.gd")
 const NightView := preload("res://scenes/world_map/night_view.gd")
 ## Как быстро свет догоняет время на часах (в секундах до ~63%): смена
 ## хода перескакивает с вечера на утро, свет при этом меняется плавно.
@@ -38,6 +39,7 @@ var _hovered: MapRegion = null
 var _squad_views: Array = []
 var _fog_timer := 0.0
 var _clock_panel: ClockPanel
+var _squad_panel: SquadPanel
 ## Маршрут под курсором: путь, время до каждой точки и ключ, по которому
 ## понятно, что его пора пересчитать (регион цели и регион отряда).
 var _preview_route: Dictionary = {}
@@ -60,6 +62,7 @@ func _ready() -> void:
 	fog_check.toggled.connect(func(on: bool) -> void: fog.visible = on)
 	menu_button.pressed.connect(Game.go_to_main_menu)
 	_build_clock_ui()
+	_build_squad_ui()
 	_build_day_cycle()
 	# Запуск сцены напрямую (F6) без главного меню: карта создаётся тут.
 	_show_map(Game.world_map if Game.world_map else Game.new_world())
@@ -85,6 +88,7 @@ func _show_map(new_map: WorldMap) -> void:
 		things.add_child(view)
 		view.sync()
 		_squad_views.append(view)
+	_squad_panel.show_squad(_player_squad())
 	seed_edit.text = str(map.seed_value)
 	_preview_route = {}
 	_preview_key = Vector2i(-1, -1)
@@ -425,3 +429,16 @@ func _describe(r: MapRegion) -> String:
 		var owner := "" if o.owner < 0 else " (игрок %d)" % (o.owner + 1)
 		lines.append("%s%s: %s" % [o.def.display_name, owner, o.def.description])
 	return "\n".join(lines)
+
+
+# --- Отряд ----------------------------------------------------------------------
+
+## Панель отряда висит слева под верхней полосой, какой бы высоты та ни была.
+func _build_squad_ui() -> void:
+	_squad_panel = SquadPanel.new()
+	_squad_panel.name = "SquadPanel"
+	$UI.add_child(_squad_panel)
+	var top_bar: Control = $UI/TopBar
+	var place := func() -> void: _squad_panel.position = Vector2(12, top_bar.size.y + 8.0)
+	top_bar.resized.connect(place)
+	place.call()
