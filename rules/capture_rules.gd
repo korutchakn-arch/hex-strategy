@@ -50,19 +50,21 @@ static func capture(squad: Squad, object: MapObject) -> bool:
 
 
 ## Бой с охраной объекта. Бьются копии бойцов гарнизона: если отряд отступил
-## или проиграл, охрана остаётся в полном составе.
-static func create_battle(map: WorldMap, clock: GameClock, object: MapObject) -> Battle:
+## или проиграл, охрана остаётся в полном составе. От отряда выходят сами
+## его живые бойцы, поэтому раны и гибель остаются на них после боя.
+static func create_battle(map: WorldMap, clock: GameClock, squad: Squad, object: MapObject) -> Battle:
 	var battle_seed := hash([map.seed_value, object.id, clock.day, roundi(clock.minutes_spent)])
 	var enemies: Array[UnitDef] = []
 	for unit in object.garrison.alive_units():
 		enemies.append(unit.def)
-	return BattleSetup.create_battle(battle_seed, map.region(object.region_id).biome.id, enemies)
+	return BattleSetup.create_battle(battle_seed, map.region(object.region_id).biome.id, enemies,
+		squad.group.alive_units())
 
 
 ## Применить исход боя к карте. Победа: охрана уничтожена, объект захвачен.
-## Поражение: отряд отброшен к своему замку, остаток суток потерян.
+## Поражение (погибли все): у замка собирается новый отряд, остаток суток потерян.
 ## Отступление: отряд остаётся у объекта, охрана на месте.
-## Потерь у отряда пока нет: они появятся вместе с наймом бойцов.
+## Новый отряд даётся бесплатно временно, пока в замке нет найма.
 static func apply_battle(map: WorldMap, clock: GameClock, squad: Squad, object: MapObject,
 		outcome: Outcome) -> void:
 	match outcome:
@@ -74,4 +76,5 @@ static func apply_battle(map: WorldMap, clock: GameClock, squad: Squad, object: 
 			MovementRules.stop(squad)
 			squad.region_id = home.id
 			squad.position = home.center
+			SquadSetup.replace_fallen_squad(squad, map.seed_value, clock.day)
 			ClockRules.spend(clock, clock.minutes_left())

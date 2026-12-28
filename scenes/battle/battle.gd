@@ -369,7 +369,7 @@ func _show_result() -> void:
 	if object != null:
 		result_summary.text += "\n%s" % (
 			"%s теперь ваш объект" % object.def.display_name if player_won
-			else "Отряд отходит к замку, день потерян")
+			else "Отряд погиб. У замка соберётся новый, день потерян")
 		exit_button.visible = false
 	result_overlay.visible = true
 	(menu_button if object != null else play_again_button).grab_focus()

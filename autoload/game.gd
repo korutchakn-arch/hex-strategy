@@ -82,6 +82,7 @@ func end_turn() -> ClockRules.TurnEnd:
 	match result:
 		ClockRules.TurnEnd.NEW_DAY:
 			EconomyRules.collect_income(world_map)
+			SquadSetup.new_day(world_map)
 			# TODO: WorldTick: восстановление усталости, нейтралы.
 			day_started.emit(clock.day)
 		ClockRules.TurnEnd.GAME_OVER:
@@ -93,7 +94,8 @@ func end_turn() -> ClockRules.TurnEnd:
 
 ## Бой отряда с охраной объекта карты (захват).
 func start_object_battle(object: MapObject) -> void:
-	var battle := CaptureRules.create_battle(world_map, clock, object)
+	var battle := CaptureRules.create_battle(world_map, clock,
+		ClockRules.active_squad(world_map, clock), object)
 	start_battle(battle, WORLD_MAP_SCENE)
 	battle_object = object
 

@@ -6,9 +6,9 @@
 script = ExtResource("1_def")
 id = "guard_crypt_knight"
 display_name = "Склепный рыцарь"
-max_hp = 36
+max_hp = 32
 attack = 7
-defense = 5
+defense = 4
 initiative = 6
 speed = 3
 vision = 4
