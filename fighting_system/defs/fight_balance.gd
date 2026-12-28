@@ -70,6 +70,8 @@ extends Resource
 @export var crush_armor_percent: int = 50
 @export var wall_cost: int = 2
 @export var hook_cost: int = 2
+@export var aim_cost: int = 2
+@export var throw_cost: int = 0
 ## Атака на бегу: цена и сколько клеток можно отойти после удара.
 @export var retreat_cost: int = 2
 @export var retreat_steps: int = 2

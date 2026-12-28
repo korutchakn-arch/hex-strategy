@@ -49,7 +49,9 @@ static func _plans(fight: Fight) -> Array:
 			walk.append(FightCommand.move(spot))
 		plans.append(walk)
 		for technique: int in FightMoves.TECHNIQUES:
-			if technique == T.RETREAT or not FightMoves.weapon_allows(technique, FightStats.weapon(me.def)) \
+			if technique == T.RETREAT or not FightMoves.gear_allows(technique, me.def) \
+					or (technique == T.THROW and me.throws <= 0) \
+					or (technique == T.AIM and spot != me.coord) \
 					or FightMoves.cost(technique, FightStats.BALANCE) > me.stamina:
 				continue
 			if not FightMoves.needs_target(technique):
@@ -62,7 +64,7 @@ static func _plans(fight: Fight) -> Array:
 						_add_strike(plans, fight, walk, technique, enemy, FightingSystem.charge_cell(fight, enemy))
 				continue
 			for enemy in fight.enemies_of(me):
-				if Hex.distance(spot, enemy.coord) <= FightStats.reach(me.def):
+				if FightingSystem.in_range(fight, me, technique, spot, enemy):
 					_add_strike(plans, fight, walk, technique, enemy, spot)
 	return plans
 
@@ -73,7 +75,8 @@ static func _add_strike(plans: Array, fight: Fight, walk: Array[FightCommand], t
 	var hit := _with(walk, FightCommand.act(technique, enemy.id))
 	plans.append(hit)
 	var me := fight.active()
-	if not me.def.hit_and_run or technique in FightMoves.HARMLESS:
+	if not me.def.hit_and_run or technique in FightMoves.HARMLESS \
+			or FightStats.gear_for(me.def, technique).ranged:
 		return
 	var retreat := _with(hit, FightCommand.act(T.RETREAT))
 	for cell: Vector2i in FightingSystem.paths_from(fight, me, spot, FightStats.BALANCE.retreat_steps, false):
@@ -116,20 +119,24 @@ static func _score(fight: Fight, me: Fighter) -> float:
 	var threat := me.copy()
 	var nearest := 1000
 	var best_next := 0.0
+	var mine := FightStats.weapon(me.def)
+	# Сколько гексов не хватает до удобной дистанции хотя бы одного врага.
+	var misplaced := 1000
 	for enemy in fight.enemies_of(me):
 		var distance := Hex.distance(me.coord, enemy.coord)
 		nearest = mini(nearest, distance)
 		var foe := enemy.copy()
 		FightingSystem.refresh(foe)
-		var reach := FightStats.reach(foe.def)
-		if distance <= FightStats.move(foe.def) + reach:
-			FightingSystem.apply_forecast(threat,
-				FightingSystem.forecast(fight, foe, threat, T.STRIKE, distance > reach + 1))
+		var theirs := FightStats.weapon(foe.def)
+		if distance <= FightStats.move(foe.def) + theirs.far:
+			FightingSystem.apply_forecast(threat, FightingSystem.forecast(fight, foe, threat, T.STRIKE,
+				distance > theirs.reach + 1 or distance < theirs.good_from - 1))
 		# Что даст следующий удар по этому врагу (здесь виден смысл финта).
-		if distance <= FightStats.reach(me.def) + 1:
+		if distance <= mine.far + 1:
 			best_next = maxf(best_next, _gain(fight, me, foe))
+		misplaced = mini(misplaced, maxi(maxi(0, distance - mine.reach), mine.good_from - distance))
 		# Крюком полезно держать дистанцию и затаскивать врага в окружение.
-		if FightingSystem.too_close(me, foe):
+		if distance < mine.good_from:
 			score -= 2.0
 		if fight.surrounded(foe):
 			score += 4.0
@@ -142,17 +149,17 @@ static func _score(fight: Fight, me: Fighter) -> float:
 	score += 0.6 * best_next
 	if me.intercept_ready and nearest > FightStats.reach(me.def) and nearest <= 5:
 		score += (0.5 if me.wall else 0.2) * FightStats.damage(me.def) * caution
-	return score - 0.6 * nearest * (1 + patience)
+	return score - 0.6 * misplaced * (1 + patience)
 
 
 ## Сколько потеряет враг от удара бойца, простого или особого.
 static func _gain(fight: Fight, striker: Fighter, foe: Fighter) -> float:
 	var best := 0.0
-	var weapon := FightStats.weapon(striker.def)
 	for technique: int in [T.STRIKE, T.GAP, T.CRUSH]:
-		if FightMoves.weapon_allows(technique, weapon) \
+		if FightMoves.gear_allows(technique, striker.def) \
 				and FightMoves.cost(technique, FightStats.BALANCE) <= striker.stamina:
-			var hit := FightingSystem.forecast(fight, striker, foe, technique)
+			var hit := FightingSystem.forecast(fight, striker, foe, technique,
+				FightingSystem.wrong_distance(striker, foe) and FightStats.weapon(striker.def).ranged)
 			best = maxf(best, int(hit["damage"]) + ARMOR_WORTH * int(hit["armor_damage"])
 				+ SHIELD_WORTH * int(hit["shield_damage"]) + 1.2 * int(hit["cost"])
 				- FightMoves.cost(technique, FightStats.BALANCE))
@@ -166,6 +173,6 @@ static func _ally_feint_gain(fight: Fight, me: Fighter, foe: Fighter) -> float:
 	var best := 0.0
 	for ally in fight.fighters:
 		if ally != me and ally.side == me.side and ally.is_alive() \
-				and Hex.distance(ally.coord, foe.coord) <= FightStats.reach(ally.def) + 1:
+				and Hex.distance(ally.coord, foe.coord) <= FightStats.weapon(ally.def).far + 1:
 			best = maxf(best, _gain(fight, ally, foe) - _gain(fight, ally, alert))
 	return best

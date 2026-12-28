@@ -22,11 +22,13 @@ var route: Array[Vector2i] = []
 ## Что показано сейчас. Отстаёт от fight, пока проигрываются события хода.
 var _shown: Dictionary = {}  # id -> {pos, facing, hp, alpha}
 var _floats: Array[Dictionary] = []
+var _shots: Array[Dictionary] = []
 
 
 func setup(for_fight: Fight) -> void:
 	fight = for_fight
 	_floats.clear()
+	_shots.clear()
 	hovered = NOWHERE
 	sync()
 
@@ -120,7 +122,15 @@ func _play_hit(hit: Dictionary) -> void:
 	var put := func(p: Vector2) -> void:
 		s["pos"] = p
 		queue_redraw()
-	tween.tween_method(put, home, home.lerp(there, 0.4), 0.1)
+	if hit["ranged"]:
+		var shot := {"at": home, "to": there}
+		_shots.append(shot)
+		tween.tween_method(func(k: float) -> void:
+			shot["at"] = home.lerp(there, k)
+			queue_redraw(), 0.0, 1.0, 0.2)
+		tween.tween_callback(func() -> void: _shots.erase(shot))
+	else:
+		tween.tween_method(put, home, home.lerp(there, 0.4), 0.1)
 	tween.tween_callback(func() -> void:
 		var target: Dictionary = _shown[hit["target"]]
 		target["hp"] = maxi(0, int(target["hp"]) - int(hit["damage"]))
@@ -136,7 +146,8 @@ func _play_hit(hit: Dictionary) -> void:
 			text = FightTexts.of(hit["defense"])
 			color = Color(0.6, 0.95, 0.6)
 		_float(hit["target"], text, color))
-	tween.tween_method(put, home.lerp(there, 0.4), home, 0.15)
+	if not hit["ranged"]:
+		tween.tween_method(put, home.lerp(there, 0.4), home, 0.15)
 	tween.tween_interval(0.25)
 	await tween.finished
 
@@ -202,6 +213,10 @@ func _draw() -> void:
 		_draw_fighter(f, origin)
 
 	draw_set_transform(origin)
+	for shot in _shots:
+		var way: Vector2 = (shot["to"] - shot["at"]).normalized() * 9.0
+		var middle: Vector2 = shot["at"] + Vector2(0, -hex_size() * 0.7)
+		draw_line(middle - way, middle + way, Color(0.93, 0.9, 0.8), 3.0, true)
 	var font := get_theme_default_font()
 	for note in _floats:
 		var k: float = note["k"]
@@ -238,6 +253,12 @@ func _draw_plain_weapon(w: FightGear) -> void:
 	if w == null or w.item != null:
 		return
 	var hand := PawnLooks.MAIN_HAND
+	if w.ranged:
+		var bow := hand + Vector2(-7, 0)
+		draw_arc(bow, 17.0, -1.1, 1.1, 14, Color(0.5, 0.33, 0.18), 2.6, true)
+		var tip := Vector2(cos(1.1), sin(1.1)) * 17.0
+		draw_line(bow + tip, bow + Vector2(tip.x, -tip.y), Color(0.85, 0.82, 0.74), 1.0, true)
+		return
 	var wood := Color(0.42, 0.28, 0.17)
 	var steel := Color(0.72, 0.74, 0.78)
 	if w.trick == FightGear.Trick.GAP:
@@ -270,7 +291,7 @@ func _draw_fighter(f: Fighter, origin: Vector2) -> void:
 	PawnLooks.draw_body(self, "human")
 	var items := {}
 	for g in f.def.gear:
-		if g.item != null:
+		if g.item != null and (g.damage == 0 or g == FightStats.weapon(f.def)):
 			items[g.item.slot] = g.item
 	PawnLooks.draw_item(self, items.get(ItemDef.Slot.BODY), color)
 	PawnLooks.draw_item(self, items.get(ItemDef.Slot.OFF_HAND), color)

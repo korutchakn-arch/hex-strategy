@@ -6,6 +6,7 @@ const PRESETS: Array[FighterDef] = [
 	preload("res://fighting_system/data/fighters/dodger.tres"),
 	preload("res://fighting_system/data/fighters/brute.tres"),
 	preload("res://fighting_system/data/fighters/stalwart.tres"),
+	preload("res://fighting_system/data/fighters/archer.tres"),
 ]
 const T := FightMoves.Technique
 const WEAPONS: Array[FightGear] = [
@@ -16,6 +17,15 @@ const WEAPONS: Array[FightGear] = [
 	preload("res://fighting_system/data/gear/hammer.tres"),
 	preload("res://fighting_system/data/gear/spear.tres"),
 	preload("res://fighting_system/data/gear/halberd.tres"),
+	preload("res://fighting_system/data/gear/bow.tres"),
+]
+## Что можно повесить на пояс. null — ничего.
+const BELT: Array[FightGear] = [
+	null,
+	preload("res://fighting_system/data/gear/throwing_knife.tres"),
+	preload("res://fighting_system/data/gear/throwing_axe.tres"),
+	preload("res://fighting_system/data/gear/light_sword.tres"),
+	preload("res://fighting_system/data/gear/bow.tres"),
 ]
 const FIELD_RADIUS := 4
 const MIN_ATTRIBUTE := 4
@@ -29,7 +39,7 @@ const DIM := Color(0.66, 0.64, 0.58)
 ## Бойцы, которых правит игрок. Обе стороны выходят с одинаковыми.
 var defs: Array[FighterDef] = []
 ## Кто выходит в бой: [игрок, враг], по флагу на каждого бойца из PRESETS.
-var teams := [[true, true, true], [true, true, true]]
+var teams := [[true, true, true, true], [true, true, true, true]]
 var fight: Fight
 ## Приём, который сработает по щелчку на враге.
 var chosen: int = T.STRIKE
@@ -127,7 +137,7 @@ func _setup_card(index: int) -> Control:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 5)
 	panel.add_child(col)
-	col.add_child(_label(d.title(), 24, GOLD, true))
+	col.add_child(_label("%s (%d)" % [d.title(), d.strength + d.agility + d.constitution], 24, GOLD, true))
 	for attribute in ATTRIBUTES:
 		var row := HBoxContainer.new()
 		var title := _label(FightTexts.of(attribute), 17, TEXT)
@@ -146,7 +156,6 @@ func _setup_card(index: int) -> Control:
 			b.add_theme_font_size_override("font_size", 14)
 			row.add_child(b)
 		col.add_child(row)
-	col.add_child(_label("Сумма атрибутов: %d" % (d.strength + d.agility + d.constitution), 14, DIM))
 	col.add_child(_label("%s · %s" % [_stat("health", FightStats.max_hp(d)),
 		_stat("armor", FightStats.max_armor(d))], 15, TEXT))
 	col.add_child(_label("%s, +%d в ход" % [_stat("stamina", FightStats.max_stamina(d)), FightStats.regen(d)], 15, TEXT))
@@ -180,13 +189,19 @@ func _setup_card(index: int) -> Control:
 	for w in WEAPONS:
 		arms.add_item(_weapon_title(w))
 	arms.select(WEAPONS.find(weapon))
-	arms.item_selected.connect(func(chosen_weapon: int) -> void:
-		var changed: Array[FightGear] = [WEAPONS[chosen_weapon]]
-		changed.append_array(d.gear.filter(func(g: FightGear) -> bool: return g != weapon))
-		d.gear = changed
-		_show_setup())
+	var worn := d.gear.filter(func(g: FightGear) -> bool: return g.damage == 0)
+	var belt := FightStats.thrown(d) if FightStats.thrown(d) != null else FightStats.spare_weapon(d)
+	arms.item_selected.connect(func(index_chosen: int) -> void:
+		_equip(d, WEAPONS[index_chosen], worn, belt))
 	col.add_child(arms)
-	var worn := d.gear.filter(func(g: FightGear) -> bool: return g != weapon)
+	var pouch: OptionButton = arms.duplicate(0)
+	pouch.clear()
+	for w in BELT:
+		pouch.add_item("Пояс: " + (_weapon_title(w) if w != null else "пусто"))
+	pouch.select(BELT.find(belt))
+	pouch.item_selected.connect(func(index_chosen: int) -> void:
+		_equip(d, weapon, worn, BELT[index_chosen]))
+	col.add_child(pouch)
 	var gear := _label(", ".join(worn.map(func(g: FightGear) -> String: return g.title())), 14, DIM)
 	gear.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(gear)
@@ -205,9 +220,22 @@ func _setup_card(index: int) -> Control:
 	return panel
 
 
+func _equip(d: FighterDef, weapon: FightGear, worn: Array, belt: FightGear) -> void:
+	var changed: Array[FightGear] = [weapon]
+	changed.append_array(worn)
+	if belt != null:
+		changed.append(belt)
+	d.gear = changed
+	_show_setup()
+
+
 static func _weapon_title(w: FightGear) -> String:
+	if w.throws > 0:
+		return "%s ×%d" % [w.title(), w.throws]
 	var parts: PackedStringArray = []
-	if w.reach > 1:
+	if w.reach > w.good_from:
+		parts.append("%d–%d гексов" % [w.good_from, w.reach])
+	elif w.reach > 1:
 		parts.append("%d гекса" % w.reach)
 	for id: int in FightMoves.TRICKS:
 		if FightMoves.TRICKS[id] == w.trick:
@@ -279,7 +307,7 @@ func _build_fight_screen() -> void:
 	bottom.add_child(actions)
 	actions.add_theme_constant_override("separation", 6)
 	var techniques := HFlowContainer.new()
-	techniques.custom_minimum_size.x = 830
+	techniques.custom_minimum_size = Vector2(830, 64)  # два ряда, чтобы поле не прыгало
 	actions.add_child(techniques)
 	for id: int in FightMoves.TECHNIQUES:
 		var cost := FightMoves.cost(id, FightStats.BALANCE)
@@ -327,8 +355,8 @@ func _start_fight() -> void:
 	_shown_fighter = null
 	for cell in Hex.cells_in_radius(FIELD_RADIUS):
 		fight.cells[cell] = true
-	var starts := [[Vector2i(-3, 0), Vector2i(-2, -2), Vector2i(-4, 2)],
-		[Vector2i(3, 0), Vector2i(4, -2), Vector2i(2, 2)]]
+	var starts := [[Vector2i(-3, 0), Vector2i(-2, -2), Vector2i(-4, 2), Vector2i(-4, 0)],
+		[Vector2i(3, 0), Vector2i(4, -2), Vector2i(2, 2), Vector2i(4, 0)]]
 	for side in 2:
 		var place := 0
 		for i in defs.size():
@@ -443,11 +471,12 @@ func _refresh_buttons() -> void:
 		for t in FightingSystem.targets(fight, chosen):
 			_board.targets[t.id] = true
 	_board.queue_redraw()
-	var weapon := FightStats.weapon((f if on else _last_mine()).def)
+	var mine := f if on else _last_mine()
 	for id: int in _technique_buttons:
-		_technique_buttons[id].visible = FightMoves.weapon_allows(id, weapon)
+		_technique_buttons[id].visible = FightMoves.gear_allows(id, mine.def)
 		_technique_buttons[id].disabled = not on or FightingSystem.validate_technique(fight, id) != ""
 		_technique_buttons[id].set_pressed_no_signal(on and fight.acted < 0 and chosen == id)
+	_technique_buttons[T.THROW].text = "%s ×%d" % [FightMoves.title(T.THROW), mine.throws]
 	_end_button.disabled = not on
 	_defense_button.disabled = not on
 	if on:
@@ -613,6 +642,8 @@ func _write_log(event: Dictionary) -> void:
 			_log_line("%s обманывает: %s" % [_name(event["id"]), _name(event["target"])])
 		"stamina":
 			_log_line("%s: выносливость +%d" % [_name(event["id"]), event["amount"]])
+		"swap":
+			_log_line("%s: %s" % [_name(event["id"]), FightTexts.word("technique_swap")])
 		"death":
 			_log_line("%s выбывает" % _name(event["id"]))
 

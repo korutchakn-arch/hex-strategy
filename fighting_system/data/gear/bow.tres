@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FightGear" format=3]
+
+[ext_resource type="Script" path="res://fighting_system/defs/fight_gear.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "bow"
+weight = 1.0
+damage = 10
+trick = 5
+near = 2
+good_from = 4
+reach = 6
+far = 9
+ranged = true

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FighterDef" format=3]
+
+[ext_resource type="Script" path="res://fighting_system/defs/fighter_def.gd" id="1"]
+[ext_resource type="Script" path="res://fighting_system/defs/fight_gear.gd" id="2"]
+[ext_resource type="Resource" path="res://fighting_system/data/gear/bow.tres" id="g0"]
+[ext_resource type="Resource" path="res://fighting_system/data/gear/leather.tres" id="g1"]
+[ext_resource type="Resource" path="res://fighting_system/data/gear/light_sword.tres" id="g2"]
+
+[resource]
+script = ExtResource("1")
+id = "archer"
+strength = 10
+agility = 14
+constitution = 10
+gear = Array[ExtResource("2")]([ExtResource("g0"), ExtResource("g1"), ExtResource("g2")])

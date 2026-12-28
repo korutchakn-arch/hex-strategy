@@ -15,6 +15,8 @@ var stamina: int
 ## Общая полоска брони и прочность щита.
 var armor: int
 var shield: int
+## Оставшиеся броски на поясе.
+var throws: int = 0
 ## Тратить ли выносливость на уворот, блок и парирование.
 var defense_ready: bool = true
 ## Потраченные за раунд заряды защиты и увороты среди них (каждый следующий дороже).
@@ -47,6 +49,8 @@ func _init(fighter_def: FighterDef, fighter_side: int, at: Vector2i, look: int) 
 	stamina = FightStats.max_stamina(def)
 	armor = FightStats.max_armor(def)
 	shield = FightStats.max_shield(def)
+	if FightStats.thrown(def) != null:
+		throws = FightStats.thrown(def).throws
 
 
 func is_alive() -> bool:
@@ -60,7 +64,7 @@ func charges_left() -> int:
 
 func copy() -> Fighter:
 	var f := Fighter.new(def, side, coord, facing)
-	for key: String in ["id", "turn_start", "hp", "stamina", "armor", "shield", "defense_ready",
+	for key: String in ["id", "turn_start", "hp", "stamina", "armor", "shield", "throws", "defense_ready",
 			"charges_used", "dodges_used", "total_defense", "intercept_ready", "wall", "exposed", "feinted", "feint_by",
 			"feint_turns", "idle_turns"]:
 		f.set(key, get(key))

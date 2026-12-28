@@ -15,6 +15,8 @@ var move_spent: int = 0
 var acted: int = -1
 var retreat_left: int = 0
 var retreated: bool = false
+## Приём был выстрелом или броском: «Атака на бегу» после него не работает.
+var shot: bool = false
 
 
 func add(fighter: Fighter) -> void:
@@ -87,4 +89,5 @@ func copy() -> Fight:
 	f.acted = acted
 	f.retreat_left = retreat_left
 	f.retreated = retreated
+	f.shot = shot
 	return f

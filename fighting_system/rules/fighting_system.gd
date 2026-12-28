@@ -101,9 +101,26 @@ static func _path_in(cells: Dictionary, to: Vector2i) -> Array[Vector2i]:
 	return path
 
 
-## Стоит ли цель ближе, чем удобно оружию (древковое вплотную).
-static func too_close(attacker: Fighter, target: Fighter) -> bool:
-	return Hex.distance(attacker.coord, target.coord) < FightStats.reach(attacker.def)
+## Достаёт ли приём до цели с этой клетки. Стрелять, пока враг вплотную, нельзя.
+static func in_range(fight: Fight, f: Fighter, technique: int, from: Vector2i, target: Fighter) -> bool:
+	var w := FightStats.gear_for(f.def, technique)
+	var distance := Hex.distance(from, target.coord)
+	if w == null:
+		return distance == 1
+	if technique == T.PULL and distance < 2:
+		return false
+	if w.ranged and w.throws == 0:
+		for enemy in fight.enemies_of(f):
+			if Hex.distance(from, enemy.coord) == 1:
+				return false
+	return w.hits_at(distance)
+
+
+## Неудобная ли это дистанция для приёма. Прицеливание спасает только дальний выстрел.
+static func wrong_distance(attacker: Fighter, target: Fighter, technique: int = T.STRIKE) -> bool:
+	var w := FightStats.gear_for(attacker.def, technique)
+	var distance := Hex.distance(attacker.coord, target.coord)
+	return w != null and w.weak_at(distance) and not (technique == T.AIM and distance > w.reach)
 
 
 ## Клетка у цели, куда боец сам прибежит в натиске. NOWHERE — не добежать.
@@ -131,13 +148,8 @@ static func targets(fight: Fight, technique: int) -> Array[Fighter]:
 	if f == null or fight.acted >= 0 or not FightMoves.needs_target(technique):
 		return result
 	for enemy in fight.enemies_of(f):
-		var distance := Hex.distance(f.coord, enemy.coord)
-		var fits := distance <= FightStats.reach(f.def)
-		if technique == T.CHARGE:
-			fits = charge_cell(fight, enemy) != NOWHERE
-		elif technique == T.PULL:
-			fits = fits and distance > 1
-		if fits:
+		if charge_cell(fight, enemy) != NOWHERE if technique == T.CHARGE \
+				else in_range(fight, f, technique, f.coord, enemy):
 			result.append(enemy)
 	return result
 
@@ -149,12 +161,14 @@ static func validate_technique(fight: Fight, technique: int) -> String:
 		return "Бой закончен"
 	if not FightMoves.TECHNIQUES.has(technique):
 		return "Нет такого приёма"
-	if not FightMoves.weapon_allows(technique, FightStats.weapon(f.def)):
+	if not FightMoves.gear_allows(technique, f.def):
 		return "Нужно другое оружие"
+	if technique == T.THROW and f.throws <= 0:
+		return "Бросать больше нечего"
 	if technique == T.RETREAT:
 		if not f.def.hit_and_run:
 			return "Нужен перк"
-		if fight.acted < 0 or fight.acted in FightMoves.HARMLESS or fight.retreat_left > 0 \
+		if fight.acted < 0 or fight.acted in FightMoves.HARMLESS or fight.shot or fight.retreat_left > 0 \
 				or fight.retreated:
 			return "Отойти можно один раз и только после удара"
 	elif fight.acted >= 0:
@@ -163,6 +177,8 @@ static func validate_technique(fight: Fight, technique: int) -> String:
 		return "После разбега не выйдет"
 	if technique == T.CHARGE and fight.steps > 0:
 		return "Натиск начинают с места"
+	if technique == T.AIM and fight.steps > 0:
+		return "Прицеливаются с места"
 	if FightMoves.cost(technique, FightStats.BALANCE) > f.stamina:
 		return "Не хватает выносливости"
 	return ""
@@ -191,7 +207,7 @@ static func validate(fight: Fight, cmd: FightCommand) -> String:
 
 
 ## Применяет команду. Возвращает {"error": String, "events": Array[Dictionary]};
-## события идут по порядку: step, hit, feint, stamina, death, turn, finish.
+## события идут по порядку: step, hit, feint, swap, stamina, death, turn, finish.
 static func execute(fight: Fight, cmd: FightCommand) -> Dictionary:
 	var error := validate(fight, cmd)
 	var events: Array[Dictionary] = []
@@ -225,7 +241,11 @@ static func execute(fight: Fight, cmd: FightCommand) -> Dictionary:
 static func forecast(fight: Fight, attacker: Fighter, target: Fighter, technique: int = T.STRIKE,
 		disadvantage := false, follow_up := false) -> Dictionary:
 	var b := FightStats.BALANCE
-	var raw := FightStats.damage(attacker.def)
+	var w := FightStats.gear_for(attacker.def, technique)
+	var ranged := w != null and w.ranged
+	# Щит ломают сокрушение и метательный топор.
+	var splits_shield := technique == T.CRUSH or (technique == T.THROW and w.heavy)
+	var raw := FightStats.damage(attacker.def, w)
 	var force := raw
 	if technique == T.ALL_OUT:
 		force = _percent(force, b.all_out_percent)
@@ -236,6 +256,7 @@ static func forecast(fight: Fight, attacker: Fighter, target: Fighter, technique
 		"disadvantage": disadvantage or follow_up, "all_out": technique == T.ALL_OUT,
 		"open": "", "defense": "", "cost": 0, "absorbed": 0, "glance": false,
 		"armor_damage": 0, "shield_damage": 0, "damage": 0, "gap": technique == T.GAP,
+		"ranged": ranged,
 	}
 
 	# 1. Есть ли право на защиту.
@@ -252,14 +273,14 @@ static func forecast(fight: Fight, attacker: Fighter, target: Fighter, technique
 	var surrounded := fight.surrounded(target)
 	if result["open"] == "" and target.defense_ready and target.charges_left() > 0:
 		var dodge_cost := FightStats.dodge_cost(target.dodges_used)
-		if FightStats.can_dodge(target.def) and not surrounded and target.stamina >= dodge_cost:
+		if FightStats.can_dodge(target.def) and technique != T.AIM and not surrounded and target.stamina >= dodge_cost:
 			result["defense"] = "dodge"
 			result["cost"] = dodge_cost
 			result["force"] = 0
 			return result
 		var by_shield := target.shield > 0
 		var cost := b.block_cost if by_shield else b.parry_cost
-		if target.stamina >= cost and (by_shield or FightStats.weapon(target.def) != null):
+		if target.stamina >= cost and (by_shield or (not ranged and _can_parry(target))):
 			if technique == T.GAP:
 				# Точный укол либо отбит целиком, либо проходит мимо брони.
 				result["defense"] = "block" if by_shield else "parry"
@@ -272,8 +293,8 @@ static func forecast(fight: Fight, attacker: Fighter, target: Fighter, technique
 				absorb += b.total_defense_absorb
 			# Хотя бы 1 проходит всегда: удар не бывает безнадёжным.
 			result["absorbed"] = mini(absorb, force - 1)
-			if technique == T.CRUSH and by_shield:
-				# Сокрушение принимает на себя сам щит, пока не расколется.
+			if splits_shield and by_shield:
+				# Такой удар принимает на себя сам щит, пока не расколется.
 				result["absorbed"] = mini(force, target.shield)
 				result["shield_damage"] = mini(target.shield, force + FightStats.armor_break(attacker.def))
 			if result["absorbed"] > 0:
@@ -299,6 +320,12 @@ static func forecast(fight: Fight, attacker: Fighter, target: Fighter, technique
 	result["armor_damage"] = mini(target.armor, force + breaking) if force > 0 else 0
 	result["damage"] = force - mini(force, soaked)
 	return result
+
+
+## Стрелу и бросок оружием не отбить, а луком не отбить и удар.
+static func _can_parry(f: Fighter) -> bool:
+	var w := FightStats.weapon(f.def)
+	return w != null and not w.ranged
 
 
 static func _percent(value: int, percent: int) -> int:
@@ -346,6 +373,13 @@ static func _clear_feint(target: Fighter) -> void:
 static func _act(fight: Fight, f: Fighter, cmd: FightCommand, events: Array[Dictionary]) -> void:
 	var b := FightStats.BALANCE
 	f.stamina -= FightMoves.cost(cmd.value, b)
+	if cmd.value == T.SWAP:
+		f.def = FightStats.swapped(f.def)
+		fight.acted = cmd.value
+		events.append({"type": "swap", "id": f.id})
+		return
+	if cmd.value == T.THROW:
+		f.throws -= 1
 	if cmd.value == T.RETREAT:
 		fight.retreat_left = b.retreat_steps
 		fight.retreated = true
@@ -377,8 +411,9 @@ static func _act(fight: Fight, f: Fighter, cmd: FightCommand, events: Array[Dict
 			events.append({"type": "feint", "id": f.id, "target": target.id})
 		_:
 			f.exposed = cmd.value == T.ALL_OUT
-			var weak := too_close(f, target) or (fight.steps >= b.run_steps and cmd.value != T.CHARGE)
+			var weak := wrong_distance(f, target, cmd.value) or (fight.steps >= b.run_steps and cmd.value != T.CHARGE)
 			var hit := forecast(fight, f, target, cmd.value, weak)
+			fight.shot = hit["ranged"]
 			_apply_hit(fight, f, target, hit, events)
 			if cmd.value in [T.PULL, T.PUSH] and target.is_alive() and hit["defense"] != "dodge":
 				_shift(fight, f, target, cmd.value == T.PUSH, events)
@@ -479,6 +514,7 @@ static func _begin_turn(fight: Fight) -> void:
 	fight.acted = -1
 	fight.retreat_left = 0
 	fight.retreated = false
+	fight.shot = false
 	refresh(fight.active())
 
 

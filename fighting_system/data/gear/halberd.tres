@@ -8,5 +8,7 @@ id = "halberd"
 weight = 5.0
 damage = 11
 heavy = true
+good_from = 2
 reach = 2
+far = 2
 trick = 4
