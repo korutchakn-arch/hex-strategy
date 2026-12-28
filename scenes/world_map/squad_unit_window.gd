@@ -70,7 +70,7 @@ func _refresh() -> void:
 
 func _build() -> void:
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
+	col.add_theme_constant_override("separation", 3)
 	add_child(col)
 	col.add_child(_header())
 	col.add_child(_divider())

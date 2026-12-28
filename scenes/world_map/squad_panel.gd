@@ -8,6 +8,8 @@ const UnitWindow := preload("res://scenes/world_map/squad_unit_window.gd")
 const PANEL_WIDTH := 236.0
 const CARD_HEIGHT := 66.0
 const CARD_GAP := 6
+## Окно бойца ниже верха панели: над ним остаётся видна полоса ресурсов.
+const WINDOW_DROP := 68.0
 ## Сколько места оставить снизу под строку с описанием местности.
 const BOTTOM_MARGIN := 160.0
 
@@ -71,7 +73,7 @@ func _process(_delta: float) -> void:
 	for card in _cards:
 		card.sync()
 	_update_count()
-	window.position = global_position + Vector2(size.x + 8.0, 0)
+	window.position = global_position + Vector2(size.x + 8.0, WINDOW_DROP)
 
 
 func _cards_match() -> bool:
