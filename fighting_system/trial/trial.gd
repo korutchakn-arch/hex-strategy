@@ -8,6 +8,15 @@ const PRESETS: Array[FighterDef] = [
 	preload("res://fighting_system/data/fighters/stalwart.tres"),
 ]
 const T := FightMoves.Technique
+const WEAPONS: Array[FightGear] = [
+	preload("res://fighting_system/data/gear/light_sword.tres"),
+	preload("res://fighting_system/data/gear/rapier.tres"),
+	preload("res://fighting_system/data/gear/heavy_sword.tres"),
+	preload("res://fighting_system/data/gear/great_axe.tres"),
+	preload("res://fighting_system/data/gear/hammer.tres"),
+	preload("res://fighting_system/data/gear/spear.tres"),
+	preload("res://fighting_system/data/gear/halberd.tres"),
+]
 const FIELD_RADIUS := 4
 const MIN_ATTRIBUTE := 4
 const MAX_ATTRIBUTE := 18
@@ -26,6 +35,7 @@ var fight: Fight
 var chosen: int = T.STRIKE
 
 var _busy := false
+var _shown_fighter: Fighter
 var _setup: Control
 var _screen: Control
 var _board: FightTrialBoard
@@ -90,7 +100,7 @@ func _show_setup() -> void:
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	_setup.add_child(col)
 	col.add_child(_label("Проба боевой системы", 30, GOLD, true))
-	col.add_child(_label("Меняй атрибуты кнопками: числа ниже сразу пересчитываются. У врага будут такие же бойцы.", 16, DIM, true))
+	col.add_child(_label("Меняй атрибуты и оружие: числа ниже сразу пересчитываются. У врага будут такие же бойцы.", 16, DIM, true))
 	var cards := HBoxContainer.new()
 	cards.add_theme_constant_override("separation", 18)
 	col.add_child(cards)
@@ -140,9 +150,10 @@ func _setup_card(index: int) -> Control:
 	col.add_child(_label("%s · %s" % [_stat("health", FightStats.max_hp(d)),
 		_stat("armor", FightStats.max_armor(d))], 15, TEXT))
 	col.add_child(_label("%s, +%d в ход" % [_stat("stamina", FightStats.max_stamina(d)), FightStats.regen(d)], 15, TEXT))
-	var breaking := FightStats.armor_break(d)
+	var weapon := FightStats.weapon(d)
+	var breaking := FightStats.armor_break(d) if weapon.trick == FightGear.Trick.CRUSH else 0
 	col.add_child(_label(_stat("damage", FightStats.damage(d))
-		+ (", по броне +%d" % breaking if breaking > 0 else ""), 15, TEXT))
+		+ (", %s +%d" % [FightTexts.word("technique_crush"), breaking] if breaking > 0 else ""), 15, TEXT))
 	col.add_child(_label("%s · %s" % [_stat("initiative", FightStats.initiative(d)),
 		_stat("move", FightStats.move(d))], 15, TEXT))
 	var penalty := FightStats.weight_penalty(d)
@@ -161,7 +172,22 @@ func _setup_card(index: int) -> Control:
 		d.hit_and_run = on
 		_show_setup())
 	col.add_child(perk)
-	var gear := _label(", ".join(d.gear.map(func(g: FightGear) -> String: return g.title())), 14, DIM)
+	var arms := OptionButton.new()
+	arms.fit_to_longest_item = false
+	arms.clip_text = true
+	arms.focus_mode = Control.FOCUS_NONE
+	arms.add_theme_font_size_override("font_size", 15)
+	for w in WEAPONS:
+		arms.add_item(_weapon_title(w))
+	arms.select(WEAPONS.find(weapon))
+	arms.item_selected.connect(func(chosen_weapon: int) -> void:
+		var changed: Array[FightGear] = [WEAPONS[chosen_weapon]]
+		changed.append_array(d.gear.filter(func(g: FightGear) -> bool: return g != weapon))
+		d.gear = changed
+		_show_setup())
+	col.add_child(arms)
+	var worn := d.gear.filter(func(g: FightGear) -> bool: return g != weapon)
+	var gear := _label(", ".join(worn.map(func(g: FightGear) -> String: return g.title())), 14, DIM)
 	gear.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(gear)
 	var sides := HBoxContainer.new()
@@ -177,6 +203,16 @@ func _setup_card(index: int) -> Control:
 		sides.add_child(check)
 	col.add_child(sides)
 	return panel
+
+
+static func _weapon_title(w: FightGear) -> String:
+	var parts: PackedStringArray = []
+	if w.reach > 1:
+		parts.append("%d гекса" % w.reach)
+	for id: int in FightMoves.TRICKS:
+		if FightMoves.TRICKS[id] == w.trick:
+			parts.append(FightTexts.word(FightMoves.TECHNIQUES[id]))
+	return w.title() + (": " + ", ".join(parts) if not parts.is_empty() else "")
 
 
 ## Чем боец отбивается: уворотом, щитом или оружием.
@@ -232,7 +268,7 @@ func _build_fight_screen() -> void:
 			middle.add_child(_board)
 
 	_hint = _label("", 16, TEXT, true)
-	_hint.custom_minimum_size.y = 46
+	_hint.custom_minimum_size.y = 69
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_hint)
 
@@ -288,6 +324,7 @@ func _on_technique(id: int) -> void:
 
 func _start_fight() -> void:
 	fight = Fight.new()
+	_shown_fighter = null
 	for cell in Hex.cells_in_radius(FIELD_RADIUS):
 		fight.cells[cell] = true
 	var starts := [[Vector2i(-3, 0), Vector2i(-2, -2), Vector2i(-4, 2)],
@@ -406,13 +443,23 @@ func _refresh_buttons() -> void:
 		for t in FightingSystem.targets(fight, chosen):
 			_board.targets[t.id] = true
 	_board.queue_redraw()
+	var weapon := FightStats.weapon((f if on else _last_mine()).def)
 	for id: int in _technique_buttons:
+		_technique_buttons[id].visible = FightMoves.weapon_allows(id, weapon)
 		_technique_buttons[id].disabled = not on or FightingSystem.validate_technique(fight, id) != ""
 		_technique_buttons[id].set_pressed_no_signal(on and fight.acted < 0 and chosen == id)
 	_end_button.disabled = not on
 	_defense_button.disabled = not on
 	if on:
+		_shown_fighter = f
 		_defense_button.set_pressed_no_signal(f.defense_ready)
+
+
+## Чьи приёмы показывать, пока ходит враг: чтобы кнопки не прыгали, свои прежние.
+func _last_mine() -> Fighter:
+	if fight.active() != null and fight.active().side == 0:
+		_shown_fighter = fight.active()
+	return _shown_fighter if _shown_fighter != null else fight.fighters[0]
 
 
 func _fighter_card(f: Fighter) -> Control:
@@ -430,7 +477,7 @@ func _fighter_card(f: Fighter) -> Control:
 	col.add_child(_label("%s %d/%d" % [FightTexts.of("stamina"), f.stamina, FightStats.max_stamina(f.def)], 14, TEXT))
 	var protection := "%s %d/%d" % [FightTexts.of("armor"), f.armor, FightStats.max_armor(f.def)]
 	if FightStats.max_shield(f.def) > 0:
-		protection += " · %s %d" % [FightTexts.of("shield"), f.shield]
+		protection += " · %s %d/%d" % [FightTexts.of("shield"), f.shield, FightStats.max_shield(f.def)]
 	col.add_child(_label(protection, 14, TEXT))
 	col.add_child(_label("%s · %s ×%d" % [_stat("damage", FightStats.damage(f.def)),
 		FightTexts.of(_defense_key(f.def, f.shield)), f.charges_left()], 14, TEXT))
@@ -449,7 +496,7 @@ func _state_text(f: Fighter) -> String:
 	if f.total_defense:
 		parts.append(FightTexts.word("technique_total_defense"))
 	if f.intercept_ready:
-		parts.append(FightTexts.word("technique_counter"))
+		parts.append(FightTexts.word("technique_wall" if f.wall else "technique_counter"))
 	if f.feinted:
 		parts.append(FightTexts.word("feinted"))
 	if fight.surrounded(f):
@@ -510,6 +557,9 @@ static func _hit_text(hit: Dictionary) -> String:
 	if hit["defense"] == "dodge":
 		return "%s: 0 урона, %s −%d." % [FightTexts.of("dodge"), FightTexts.word("stamina"), hit["cost"]]
 	var text := "%s %d" % [FightTexts.of("damage"), hit["raw"]]
+	if hit["force"] == 0 and hit["shield_damage"] == 0:
+		return "%s отбит: %s, %s −%d." % [FightTexts.of("technique_gap"), FightTexts.word(hit["defense"]),
+			FightTexts.word("stamina"), hit["cost"]]
 	if hit["all_out"]:
 		text += ", %s ×%d%%" % [FightTexts.word("technique_all_out"), FightStats.BALANCE.all_out_percent]
 	if hit["disadvantage"]:
@@ -521,7 +571,14 @@ static func _hit_text(hit: Dictionary) -> String:
 			FightTexts.word("stamina"), hit["cost"]]
 	if hit["glance"]:
 		text += ", %s ×%d%%" % [FightTexts.word("glance"), FightStats.BALANCE.glance_percent]
-	return text + " = %d. %s −%d, %s −%d." % [hit["force"], FightTexts.of("armor"), hit["armor_damage"],
+	text += " = %d. " % hit["force"]
+	if hit["shield_damage"] > 0:
+		text += "%s −%d. " % [FightTexts.of("shield"), hit["shield_damage"]]
+		if hit["force"] == 0:
+			return text
+	if hit["gap"]:
+		return text + "Мимо брони, %s −%d." % [FightTexts.word("health"), hit["damage"]]
+	return text + "%s −%d, %s −%d." % [FightTexts.of("armor"), hit["armor_damage"],
 		FightTexts.word("health"), hit["damage"]]
 
 

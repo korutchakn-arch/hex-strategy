@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://fighting_system/defs/fighter_def.gd" id="1"]
 [ext_resource type="Script" path="res://fighting_system/defs/fight_gear.gd" id="2"]
-[ext_resource type="Resource" path="res://fighting_system/data/gear/light_sword.tres" id="g0"]
+[ext_resource type="Resource" path="res://fighting_system/data/gear/rapier.tres" id="g0"]
 [ext_resource type="Resource" path="res://fighting_system/data/gear/leather.tres" id="g1"]
 
 [resource]
@@ -10,6 +10,6 @@ script = ExtResource("1")
 id = "dodger"
 strength = 8
 agility = 16
-constitution = 12
+constitution = 11
 hit_and_run = true
 gear = Array[ExtResource("2")]([ExtResource("g0"), ExtResource("g1")])

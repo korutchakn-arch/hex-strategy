@@ -126,12 +126,14 @@ func _play_hit(hit: Dictionary) -> void:
 		target["hp"] = maxi(0, int(target["hp"]) - int(hit["damage"]))
 		target["armor"] = int(target["armor"]) - int(hit["armor_damage"])
 		var text := "−%d" % hit["damage"]
-		if hit["armor_damage"] > 0:
+		if hit["shield_damage"] > 0:
+			text = "%s −%d" % [FightTexts.of("shield"), hit["shield_damage"]]
+		elif hit["armor_damage"] > 0:
 			text = "%s −%d" % [FightTexts.of("armor"), hit["armor_damage"]] \
 				+ (", −%d" % hit["damage"] if hit["damage"] > 0 else "")
 		var color := Color(1.0, 0.45, 0.35)
-		if hit["defense"] == "dodge":
-			text = FightTexts.of("dodge")
+		if hit["force"] == 0 and hit["shield_damage"] == 0:
+			text = FightTexts.of(hit["defense"])
 			color = Color(0.6, 0.95, 0.6)
 		_float(hit["target"], text, color))
 	tween.tween_method(put, home.lerp(there, 0.4), home, 0.15)
@@ -231,6 +233,31 @@ func _draw_arcs(f: Fighter) -> void:
 		Color(FRONT_COLOR.lightened(0.3), s["alpha"]))
 
 
+## Оружие без своего предмета в игре рисуется просто: древко и наконечник.
+func _draw_plain_weapon(w: FightGear) -> void:
+	if w == null or w.item != null:
+		return
+	var hand := PawnLooks.MAIN_HAND
+	var wood := Color(0.42, 0.28, 0.17)
+	var steel := Color(0.72, 0.74, 0.78)
+	if w.trick == FightGear.Trick.GAP:
+		draw_line(hand, hand + Vector2(1, -27), steel, 1.6, true)
+		draw_arc(hand + Vector2(0, -2), 3.0, PI, TAU, 8, steel.darkened(0.2), 1.5, true)
+		return
+	var top := hand + Vector2(1, -31 if w.reach > 1 else -20)
+	draw_line(hand + Vector2(0, 16 if w.reach > 1 else 5), top, wood, 2.6, true)
+	match w.trick:
+		FightGear.Trick.CRUSH:
+			draw_rect(Rect2(top + Vector2(-7, -5), Vector2(14, 9)), steel.darkened(0.2))
+		FightGear.Trick.HOOK:
+			draw_colored_polygon(PackedVector2Array([top + Vector2(0, 2), top + Vector2(9, -2),
+				top + Vector2(9, 11), top + Vector2(0, 8)]), steel)
+			draw_line(top + Vector2(0, 5), top + Vector2(-6, 8), steel, 2.0, true)
+	if w.reach > 1:
+		draw_colored_polygon(PackedVector2Array([top + Vector2(-3, 1), top + Vector2(0, -10),
+			top + Vector2(3, 1)]), steel)
+
+
 func _draw_fighter(f: Fighter, origin: Vector2) -> void:
 	var s: Dictionary = _shown[f.id]
 	var color: Color = SIDE_COLORS[f.side % 2]
@@ -250,6 +277,7 @@ func _draw_fighter(f: Fighter, origin: Vector2) -> void:
 	PawnLooks.draw_head(self, "human")
 	PawnLooks.draw_item(self, items.get(ItemDef.Slot.HEAD), color)
 	PawnLooks.draw_item(self, items.get(ItemDef.Slot.MAIN_HAND), color)
+	_draw_plain_weapon(FightStats.weapon(f.def))
 	PawnLooks.draw_main_arm(self, "human", Color.WHITE, false)
 	draw_set_transform(at, 0.0, Vector2(k, k))
 	var ratio := float(s["hp"]) / FightStats.max_hp(f.def)

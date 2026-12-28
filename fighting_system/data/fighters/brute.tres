@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://fighting_system/defs/fighter_def.gd" id="1"]
 [ext_resource type="Script" path="res://fighting_system/defs/fight_gear.gd" id="2"]
-[ext_resource type="Resource" path="res://fighting_system/data/gear/great_axe.tres" id="g0"]
+[ext_resource type="Resource" path="res://fighting_system/data/gear/hammer.tres" id="g0"]
 [ext_resource type="Resource" path="res://fighting_system/data/gear/gambeson.tres" id="g1"]
 
 [resource]

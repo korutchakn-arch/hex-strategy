@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://fighting_system/defs/fighter_def.gd" id="1"]
 [ext_resource type="Script" path="res://fighting_system/defs/fight_gear.gd" id="2"]
-[ext_resource type="Resource" path="res://fighting_system/data/gear/heavy_sword.tres" id="g0"]
+[ext_resource type="Resource" path="res://fighting_system/data/gear/spear.tres" id="g0"]
 [ext_resource type="Resource" path="res://fighting_system/data/gear/mail.tres" id="g1"]
 [ext_resource type="Resource" path="res://fighting_system/data/gear/helm.tres" id="g2"]
 [ext_resource type="Resource" path="res://fighting_system/data/gear/shield.tres" id="g3"]

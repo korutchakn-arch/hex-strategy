@@ -90,7 +90,10 @@ static func paths_from(fight: Fight, f: Fighter, start: Vector2i, points: int, z
 
 ## Точный путь активного бойца до клетки, без его собственной клетки.
 static func route(fight: Fight, to: Vector2i) -> Array[Vector2i]:
-	var cells := reachable(fight)
+	return _path_in(reachable(fight), to)
+
+
+static func _path_in(cells: Dictionary, to: Vector2i) -> Array[Vector2i]:
 	var path: Array[Vector2i] = []
 	while cells.has(to):
 		path.push_front(to)
@@ -98,18 +101,24 @@ static func route(fight: Fight, to: Vector2i) -> Array[Vector2i]:
 	return path
 
 
-## Клетка рядом с целью, куда боец сам прибежит в натиске. NOWHERE — не добежать.
+## Стоит ли цель ближе, чем удобно оружию (древковое вплотную).
+static func too_close(attacker: Fighter, target: Fighter) -> bool:
+	return Hex.distance(attacker.coord, target.coord) < FightStats.reach(attacker.def)
+
+
+## Клетка у цели, куда боец сам прибежит в натиске. NOWHERE — не добежать.
 static func charge_cell(fight: Fight, target: Fighter) -> Vector2i:
 	var f := fight.active()
+	var reach := FightStats.reach(f.def)
 	if fight.steps > 0:
 		return NOWHERE
 	var cells := reachable(fight)
 	var best := NOWHERE
 	for cell: Vector2i in cells:
-		if Hex.distance(cell, target.coord) == 1 and (best == NOWHERE or cells[cell]["steps"] < cells[best]["steps"]):
+		if Hex.distance(cell, target.coord) == reach and (best == NOWHERE or cells[cell]["steps"] < cells[best]["steps"]):
 			best = cell
 	# Ближе бежать незачем: на 1 клетку подходят и так.
-	if best == NOWHERE or Hex.distance(f.coord, target.coord) == 1 \
+	if best == NOWHERE or Hex.distance(f.coord, target.coord) <= reach \
 			or cells[best]["steps"] < 2 or cells[best]["steps"] > FightStats.BALANCE.charge_steps:
 		return NOWHERE
 	return best
@@ -122,9 +131,12 @@ static func targets(fight: Fight, technique: int) -> Array[Fighter]:
 	if f == null or fight.acted >= 0 or not FightMoves.needs_target(technique):
 		return result
 	for enemy in fight.enemies_of(f):
-		var fits := Hex.distance(f.coord, enemy.coord) == 1
+		var distance := Hex.distance(f.coord, enemy.coord)
+		var fits := distance <= FightStats.reach(f.def)
 		if technique == T.CHARGE:
 			fits = charge_cell(fight, enemy) != NOWHERE
+		elif technique == T.PULL:
+			fits = fits and distance > 1
 		if fits:
 			result.append(enemy)
 	return result
@@ -137,15 +149,17 @@ static func validate_technique(fight: Fight, technique: int) -> String:
 		return "Бой закончен"
 	if not FightMoves.TECHNIQUES.has(technique):
 		return "Нет такого приёма"
+	if not FightMoves.weapon_allows(technique, FightStats.weapon(f.def)):
+		return "Нужно другое оружие"
 	if technique == T.RETREAT:
 		if not f.def.hit_and_run:
 			return "Нужен перк"
-		if fight.acted not in [T.STRIKE, T.CHARGE, T.FLURRY, T.ALL_OUT] or fight.retreat_left > 0 \
+		if fight.acted < 0 or fight.acted in FightMoves.HARMLESS or fight.retreat_left > 0 \
 				or fight.retreated:
 			return "Отойти можно один раз и только после удара"
 	elif fight.acted >= 0:
 		return "За ход можно один приём"
-	if technique in [T.TOTAL_DEFENSE, T.COUNTER, T.REST] and fight.steps >= FightStats.BALANCE.run_steps:
+	if technique in [T.TOTAL_DEFENSE, T.COUNTER, T.REST, T.WALL, T.GAP] and fight.steps >= FightStats.BALANCE.run_steps:
 		return "После разбега не выйдет"
 	if technique == T.CHARGE and fight.steps > 0:
 		return "Натиск начинают с места"
@@ -221,7 +235,7 @@ static func forecast(fight: Fight, attacker: Fighter, target: Fighter, technique
 		"attacker": attacker.id, "target": target.id, "raw": raw,
 		"disadvantage": disadvantage or follow_up, "all_out": technique == T.ALL_OUT,
 		"open": "", "defense": "", "cost": 0, "absorbed": 0, "glance": false,
-		"armor_damage": 0, "damage": 0,
+		"armor_damage": 0, "shield_damage": 0, "damage": 0, "gap": technique == T.GAP,
 	}
 
 	# 1. Есть ли право на защиту.
@@ -246,11 +260,22 @@ static func forecast(fight: Fight, attacker: Fighter, target: Fighter, technique
 		var by_shield := target.shield > 0
 		var cost := b.block_cost if by_shield else b.parry_cost
 		if target.stamina >= cost and (by_shield or FightStats.weapon(target.def) != null):
+			if technique == T.GAP:
+				# Точный укол либо отбит целиком, либо проходит мимо брони.
+				result["defense"] = "block" if by_shield else "parry"
+				result["cost"] = cost
+				result["absorbed"] = force
+				result["force"] = 0
+				return result
 			var absorb := b.block_absorb if by_shield else b.parry_absorb
 			if target.total_defense:
 				absorb += b.total_defense_absorb
 			# Хотя бы 1 проходит всегда: удар не бывает безнадёжным.
 			result["absorbed"] = mini(absorb, force - 1)
+			if technique == T.CRUSH and by_shield:
+				# Сокрушение принимает на себя сам щит, пока не расколется.
+				result["absorbed"] = mini(force, target.shield)
+				result["shield_damage"] = mini(target.shield, force + FightStats.armor_break(attacker.def))
 			if result["absorbed"] > 0:
 				result["defense"] = "block" if by_shield else "parry"
 				result["cost"] = cost
@@ -260,13 +285,19 @@ static func forecast(fight: Fight, attacker: Fighter, target: Fighter, technique
 	if result["open"] == "" and technique != T.FLURRY and not surrounded \
 			and FightStats.is_light(target.def):
 		result["glance"] = true
-		force = _percent(force, b.glance_percent)
+		force = _percent(force, b.glance_percent) if force > 0 else 0
 
 	# 4. Сперва броня, остаток в здоровье.
-	var breaking := FightStats.armor_break(attacker.def) if target.armor > 0 else 0
+	var breaking := FightStats.armor_break(attacker.def) + force if technique == T.CRUSH else 0
 	result["force"] = force
-	result["armor_damage"] = mini(target.armor, force + breaking)
-	result["damage"] = force - mini(force, maxi(0, target.armor - breaking))
+	if technique == T.GAP:
+		result["damage"] = force
+		return result
+	var soaked := target.armor
+	if technique == T.CRUSH:
+		soaked = ceili(soaked * b.crush_armor_percent / 100.0)
+	result["armor_damage"] = mini(target.armor, force + breaking) if force > 0 else 0
+	result["damage"] = force - mini(force, soaked)
 	return result
 
 
@@ -282,6 +313,7 @@ static func apply_forecast(target: Fighter, hit: Dictionary) -> void:
 	if hit["defense"] != "" or hit["open"] == "feinted":
 		target.charges_used += 1
 	target.armor -= int(hit["armor_damage"])
+	target.shield -= int(hit["shield_damage"])
 	target.hp = maxi(0, target.hp - int(hit["damage"]))
 	_clear_feint(target)
 
@@ -323,12 +355,16 @@ static func _act(fight: Fight, f: Fighter, cmd: FightCommand, events: Array[Dict
 		_move(fight, f, charge_cell(fight, target), events)
 		if not f.is_alive():
 			return
+		if Hex.distance(f.coord, target.coord) > FightStats.reach(f.def):
+			fight.acted = T.REST  # остановила стена копий: натиск сорван
+			return
 	fight.acted = cmd.value
 	match cmd.value:
 		T.TOTAL_DEFENSE:
 			f.total_defense = true
-		T.COUNTER:
+		T.COUNTER, T.WALL:
 			f.intercept_ready = true
+			f.wall = cmd.value == T.WALL
 		T.REST:
 			var before := f.stamina
 			f.stamina = mini(FightStats.max_stamina(f.def), before + b.rest_stamina)
@@ -341,19 +377,44 @@ static func _act(fight: Fight, f: Fighter, cmd: FightCommand, events: Array[Dict
 			events.append({"type": "feint", "id": f.id, "target": target.id})
 		_:
 			f.exposed = cmd.value == T.ALL_OUT
-			var running := fight.steps >= b.run_steps and cmd.value != T.CHARGE
-			_apply_hit(fight, f, target, forecast(fight, f, target, cmd.value, running), events)
+			var weak := too_close(f, target) or (fight.steps >= b.run_steps and cmd.value != T.CHARGE)
+			var hit := forecast(fight, f, target, cmd.value, weak)
+			_apply_hit(fight, f, target, hit, events)
+			if cmd.value in [T.PULL, T.PUSH] and target.is_alive() and hit["defense"] != "dodge":
+				_shift(fight, f, target, cmd.value == T.PUSH, events)
 			if cmd.value == T.FLURRY and target.is_alive():
-				_apply_hit(fight, f, target, forecast(fight, f, target, cmd.value, running, true), events)
+				_apply_hit(fight, f, target, forecast(fight, f, target, cmd.value, weak, true), events)
+
+
+## Крюк сдвигает цель на 1 гекс к бойцу или от него, если там свободно.
+static func _shift(fight: Fight, f: Fighter, target: Fighter, away: bool, events: Array[Dictionary]) -> void:
+	var line := Hex.to_pixel(target.coord - f.coord, 1.0).normalized() * (1.0 if away else -1.0)
+	var distance := Hex.distance(f.coord, target.coord)
+	var obstacles := fight.obstacles(target)
+	var best := NOWHERE
+	var best_dot := -INF
+	for cell in Hex.neighbors(target.coord):
+		var change := Hex.distance(f.coord, cell) - distance
+		if change != (1 if away else -1) or not fight.cells.has(cell) or obstacles.has(cell):
+			continue
+		var dot := Hex.to_pixel(cell - target.coord, 1.0).normalized().dot(line)
+		if dot > best_dot + 0.0001:
+			best_dot = dot
+			best = cell
+	if best != NOWHERE:
+		events.append({"type": "step", "id": target.id, "from": target.coord, "to": best})
+		target.coord = best
 
 
 # --- Перемещение ---
 
 static func _move(fight: Fight, f: Fighter, to: Vector2i, events: Array[Dictionary]) -> void:
 	# Путь берём до траты очков: от них зависит, что достижимо.
-	var path := route(fight, to)
+	var cells := reachable(fight)
+	var path := _path_in(cells, to)
 	if fight.acted < 0:
-		fight.move_spent += int(reachable(fight)[to]["cost"])
+		fight.move_spent += int(cells[to]["cost"])
+	var stopped := false
 	for step in path:
 		var from := f.coord
 		f.facing = direction_to(from, step)
@@ -364,12 +425,19 @@ static func _move(fight: Fight, f: Fighter, to: Vector2i, events: Array[Dictiona
 			fight.steps += 1
 		events.append({"type": "step", "id": f.id, "from": from, "to": step})
 		for enemy in fight.enemies_of(f):
-			if enemy.intercept_ready and Hex.distance(enemy.coord, step) == 1 \
-					and Hex.distance(enemy.coord, from) != 1 and not is_behind(enemy, step):
-				enemy.intercept_ready = false
-				_apply_hit(fight, enemy, f, forecast(fight, enemy, f), events, "навстречу")
+			var reach := FightStats.reach(enemy.def)
+			if enemy.intercept_ready and Hex.distance(enemy.coord, step) == reach \
+					and Hex.distance(enemy.coord, from) > reach and not is_behind(enemy, step):
+				enemy.intercept_ready = enemy.wall
+				stopped = stopped or enemy.wall
+				_apply_hit(fight, enemy, f, forecast(fight, enemy, f), events,
+					"стеной копий" if enemy.wall else "навстречу")
 				if not f.is_alive():
 					return
+		if stopped:
+			fight.move_spent = FightStats.move(f.def)
+			fight.retreat_left = 0
+			return
 
 
 # --- Очередь ходов ---
@@ -423,4 +491,5 @@ static func refresh(f: Fighter) -> void:
 	f.dodges_used = 0
 	f.total_defense = false
 	f.intercept_ready = false
+	f.wall = false
 	f.exposed = false

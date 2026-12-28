@@ -24,6 +24,8 @@ var dodges_used: int = 0
 var total_defense: bool = false
 ## Встречный удар: его получит первый, кто сам подойдёт.
 var intercept_ready: bool = false
+## Стена копий: удар получит каждый подошедший и остановится.
+var wall: bool = false
 ## После тотальной атаки активной защиты нет до своего следующего хода.
 var exposed: bool = false
 ## Обманут финтом: следующий удар любого врага нельзя отбить, и он сжигает заряд защиты.
@@ -59,7 +61,7 @@ func charges_left() -> int:
 func copy() -> Fighter:
 	var f := Fighter.new(def, side, coord, facing)
 	for key: String in ["id", "turn_start", "hp", "stamina", "armor", "shield", "defense_ready",
-			"charges_used", "dodges_used", "total_defense", "intercept_ready", "exposed", "feinted", "feint_by",
+			"charges_used", "dodges_used", "total_defense", "intercept_ready", "wall", "exposed", "feinted", "feint_by",
 			"feint_turns", "idle_turns"]:
 		f.set(key, get(key))
 	return f

@@ -28,10 +28,14 @@ static func damage(d: FighterDef) -> int:
 	return maxi(1, w.damage + (d.strength if w.heavy else d.agility) - BALANCE.attribute_base)
 
 
-## Сколько лишней брони сносит тяжёлое оружие. Здоровью этот урон не вредит.
+## Прибавка сокрушения к урону по броне и щиту от могучести. Здоровью она не вредит.
 static func armor_break(d: FighterDef) -> int:
+	return maxi(0, d.strength - BALANCE.attribute_base) * BALANCE.break_per_strength
+
+
+static func reach(d: FighterDef) -> int:
 	var w := weapon(d)
-	return maxi(0, d.strength - BALANCE.attribute_base) if w != null and w.heavy else 0
+	return w.reach if w != null else 1
 
 
 static func weapon(d: FighterDef) -> FightGear:

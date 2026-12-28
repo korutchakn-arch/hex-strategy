@@ -70,7 +70,7 @@ func test_each_attribute_gives_its_own_numbers() -> void:
 	var base := _light()
 	var strong := _light({"strength": 14})
 	assert_eq(FightStats.damage(strong), FightStats.damage(base) + 4)
-	assert_eq(FightStats.armor_break(strong), 4)
+	assert_eq(FightStats.armor_break(strong), 4 * b.break_per_strength)
 	var quick := _light({"agility": 14})
 	assert_gt(FightStats.initiative(quick), FightStats.initiative(base))
 	assert_gt(FightStats.defense_charges(quick), FightStats.defense_charges(base))
@@ -253,15 +253,6 @@ func test_armor_goes_first_and_the_rest_wounds() -> void:
 	assert_eq(target.hp, hp - 14)
 
 
-func test_heavy_weapon_breaks_armor_but_not_health() -> void:
-	var armored := _def({}, [_gear({"damage": 5, "weight": 20.0}), _gear({"armor": 26})])
-	var fight := _duel(_def({"strength": 14}), armored)
-	fight.fighters[1].defense_ready = false
-	var hit := _hit(fight)  # удар 24 и ещё 4 по броне
-	assert_eq(hit["armor_damage"], 26)
-	assert_eq(hit["damage"], 2)
-
-
 # --- Приёмы ---
 
 func test_one_technique_per_turn() -> void:
@@ -355,6 +346,119 @@ func test_death_on_own_turn_passes_the_turn() -> void:
 	_do(fight, FightCommand.move(Vector2i(2, 0)))
 	assert_false(fight.fighters[0].is_alive())
 	assert_ne(fight.active().id, 0)
+
+
+# --- Приёмы оружия ---
+
+func _armed(trick: FightGear.Trick, reach := 1, props := {}) -> FighterDef:
+	return _def(props, [_gear({"damage": 20, "heavy": true, "weight": 20.0, "trick": trick, "reach": reach})])
+
+
+func _protected(shield := 0) -> FighterDef:
+	return _def({}, [_gear({"damage": 5, "weight": 20.0}), _gear({"armor": 60, "shield": shield})])
+
+
+func test_weapon_techniques_need_their_weapon() -> void:
+	var fight := _duel(_def(), _def())
+	for technique: int in FightMoves.TRICKS:
+		assert_ne(FightingSystem.validate_technique(fight, technique), "")
+	for technique: int in FightMoves.TRICKS:
+		fight = _duel(_armed(FightMoves.TRICKS[technique], 2), _def(), 2)
+		assert_eq(FightingSystem.validate(fight, FightCommand.act(technique, 1)), "")
+
+
+func test_gap_goes_past_armor_unless_defended() -> void:
+	for ready: bool in [true, false]:
+		var fight := _duel(_armed(FightGear.Trick.GAP), _protected(30))
+		var target := fight.fighters[1]
+		target.defense_ready = ready
+		var hp := target.hp
+		_hit(fight, T.GAP)
+		assert_eq(target.hp, hp if ready else hp - 20)
+		assert_eq(target.armor, 60, "доспех цел")
+		assert_eq(target.shield, 30)
+
+
+func test_gap_is_impossible_after_run() -> void:
+	var fight := _duel(_armed(FightGear.Trick.GAP), _def(), 3)
+	_do(fight, FightCommand.move(Vector2i(2, 0)))
+	assert_ne(FightingSystem.validate(fight, FightCommand.act(T.GAP, 1)), "")
+
+
+func test_crush_breaks_shield_then_armor() -> void:
+	var fight := _duel(_armed(FightGear.Trick.CRUSH, 1, {"strength": 12}), _protected(30))
+	var target := fight.fighters[1]
+	var hp := target.hp
+	var hit := _hit(fight, T.CRUSH)  # урон 22, по щиту ещё 4
+	assert_eq(target.shield, 4)
+	assert_eq(hit["armor_damage"], 0)
+	target.defense_ready = false
+	hit = FightingSystem.forecast(fight, fight.fighters[0], target, T.CRUSH)
+	assert_eq(hit["armor_damage"], 48)
+	target.armor = 20
+	hit = FightingSystem.forecast(fight, fight.fighters[0], target, T.CRUSH)
+	assert_eq(hit["armor_damage"], 20)
+	assert_eq(hit["damage"], 12)
+	assert_eq(target.hp, hp)
+
+
+func test_crush_through_nearly_broken_shield_carries_on() -> void:
+	var fight := _duel(_armed(FightGear.Trick.CRUSH), _protected(5))
+	var hit := _hit(fight, T.CRUSH)
+	assert_eq(hit["shield_damage"], 5)
+	assert_eq(hit["force"], 15)
+	assert_eq(fight.fighters[1].shield, 0)
+
+
+func test_polearm_strikes_at_two_and_is_weak_up_close() -> void:
+	for distance: int in [1, 2]:
+		var fight := _duel(_armed(FightGear.Trick.HOOK, 2), _def(), distance)
+		fight.fighters[1].defense_ready = false
+		assert_eq(_hit(fight)["damage"], 20 if distance == 2 else 20 * b.disadvantage_percent / 100)
+
+
+func test_spear_wall_strikes_and_stops_everyone() -> void:
+	var fight := _duel(_armed(FightGear.Trick.WALL, 2), _def(), 4)
+	_add(fight, _def(), 1, Vector2i(4, -1), 3)
+	_do(fight, FightCommand.act(T.WALL))
+	_do(fight, FightCommand.end())
+	for id: int in [1, 2]:
+		assert_eq(fight.active().id, id)
+		var from := fight.active().coord
+		var goal := Vector2i(1, 0) if id == 1 else Vector2i(1, -1)
+		assert_eq(_hits(_do(fight, FightCommand.move(goal))).size(), 1)
+		assert_ne(fight.active().coord, from)
+		assert_eq(Hex.distance(fight.active().coord, Vector2i.ZERO), 2)
+		assert_true(FightingSystem.reachable(fight).is_empty(), "остановлен")
+		_do(fight, FightCommand.end())
+
+
+func test_spear_wall_breaks_charge() -> void:
+	var fight := _duel(_def({"agility": 12}), _armed(FightGear.Trick.WALL, 2), 4)
+	fight.fighters[1].intercept_ready = true
+	fight.fighters[1].wall = true
+	var hits := _hits(_do(fight, FightCommand.act(T.CHARGE, 1)))
+	assert_eq(hits.size(), 1)
+	assert_eq(hits[0]["attacker"], 1)
+	assert_ne(FightingSystem.validate(fight, FightCommand.act(T.STRIKE, 1)), "")
+
+
+func test_hook_pulls_and_pushes_one_hex() -> void:
+	for technique: int in [T.PULL, T.PUSH]:
+		var fight := _duel(_armed(FightGear.Trick.HOOK, 2), _def(), 2)
+		_hit(fight, technique)
+		assert_eq(fight.fighters[1].coord, Vector2i(1 if technique == T.PULL else 3, 0))
+
+
+func test_hook_does_not_move_dodger_or_push_into_busy_cells() -> void:
+	var fight := _duel(_armed(FightGear.Trick.HOOK, 2, {"agility": 20}), DODGER, 2)
+	assert_eq(_hit(fight, T.PULL)["defense"], "dodge")
+	assert_eq(fight.fighters[1].coord, Vector2i(2, 0))
+	fight = _duel(_armed(FightGear.Trick.HOOK, 2), _def(), 2)
+	for cell: Vector2i in [Vector2i(3, 0), Vector2i(3, -1), Vector2i(2, 1)]:
+		fight.blocked[cell] = true
+	_hit(fight, T.PUSH)
+	assert_eq(fight.fighters[1].coord, Vector2i(2, 0))
 
 
 # --- ИИ и тексты ---
