@@ -63,10 +63,10 @@ func test_guarded_object_needs_battle() -> void:
 
 func test_battle_uses_guards_of_object() -> void:
 	var altar := _object("altar")
-	var battle := CaptureRules.create_battle(map, clock, altar)
+	var battle := CaptureRules.create_battle(map, clock, squad, altar)
 	var names := battle.groups[1].units.map(func(u: Unit) -> String: return u.def.id)
-	assert_eq(names, ["guard_cultist", "guard_crypt_knight", "guard_cultist", "guard_cultist"])
-	var again := CaptureRules.create_battle(map, clock, altar)
+	assert_eq(names, ["guard_cultist", "guard_crypt_knight", "guard_cultist"])
+	var again := CaptureRules.create_battle(map, clock, squad, altar)
 	assert_eq(battle.seed_value, again.seed_value, "тот же час, тот же бой")
 
 
@@ -82,13 +82,38 @@ func test_victory_captures_and_removes_guards() -> void:
 func test_defeat_sends_squad_home_and_burns_day() -> void:
 	var mine := _object("ore_mine")
 	_stand_at(mine)
-	var battle := CaptureRules.create_battle(map, clock, mine)
+	var battle := CaptureRules.create_battle(map, clock, squad, mine)
 	battle.groups[1].units[0].hp = 0
 	CaptureRules.apply_battle(map, clock, squad, mine, CaptureRules.Outcome.DEFEAT)
 	assert_eq(mine.owner, -1)
 	assert_eq(mine.garrison.alive_units().size(), mine.def.guards.size(), "охрана снова в полном составе")
 	assert_true(map.region(map.start_regions[0]).neighbors.has(squad.region_id))
 	assert_true(clock.is_turn_over())
+
+
+func test_wounds_and_deaths_stay_after_battle() -> void:
+	var mine := _object("ore_mine")
+	_stand_at(mine)
+	var team := squad.group.units.duplicate()
+	var battle := CaptureRules.create_battle(map, clock, squad, mine)
+	assert_eq(battle.groups[0].units, team, "в бою сами бойцы отряда")
+	team[0].hp = 0
+	team[1].hp = 5
+	CaptureRules.apply_battle(map, clock, squad, mine, CaptureRules.Outcome.VICTORY)
+	assert_eq(squad.group.alive_units().size(), 2)
+	var next := CaptureRules.create_battle(map, clock, squad, _object("altar"))
+	assert_eq(next.groups[0].units.size(), 2, "погибший в следующий бой не выходит")
+	SquadSetup.new_day(map)
+	assert_eq(squad.group.units.size(), 2)
+	assert_eq(team[1].hp, 15, "за ночь треть здоровья")
+	assert_eq(team[2].hp, team[2].def.max_hp, "не больше полного")
+
+
+func test_fallen_squad_is_replaced() -> void:
+	for unit in squad.group.units:
+		unit.hp = 0
+	CaptureRules.apply_battle(map, clock, squad, _object("altar"), CaptureRules.Outcome.DEFEAT)
+	assert_eq(squad.group.alive_units().size(), SquadSetup.STARTING_UNITS.size())
 
 
 func test_retreat_changes_nothing() -> void:
@@ -161,3 +186,40 @@ func test_placeholder_art_is_listed_and_fits_atlas() -> void:
 		for part in def.sprite_body:
 			var tex: Texture2D = load(part.path_join(CharacterSheet.ATLAS_FILE))
 			assert_eq(tex.get_size(), Vector2(CharacterSheet.atlas_columns(), 8) * CharacterSheet.FRAME, file)
+
+
+## Баланс: полный отряд, который просто идёт вперёд и бьёт первого попавшегося,
+## должен брать любой объект. ИИ за игрока воюет лучше живого новичка, поэтому
+## по боям ИИ против ИИ судить нельзя.
+func test_plain_charge_beats_every_guard() -> void:
+	for id in ["lumber_mill", "ore_mine", "altar"]:
+		var guards: Array[UnitDef] = _object(id).def.guards
+		var wins := 0
+		for s in 8:
+			var battle := BattleSetup.create_battle(s * 31 + 3, "forest", guards)
+			for step in 700:
+				if BattleRules.is_finished(battle):
+					break
+				var by_ai := battle.group_of(battle.active_unit()).side == BattleSetup.SIDE_ENEMY
+				BattleRules.execute(battle, BattleAI.choose_command(battle) if by_ai else _charge(battle))
+			if BattleRules.winner_side(battle) == BattleSetup.SIDE_PLAYER:
+				wins += 1
+		assert_gte(wins, 7, "%s: побед %d из 8" % [id, wins])
+
+
+func _charge(battle: Battle) -> BattleCommand:
+	var unit := battle.active_unit()
+	var targets := BattleRules.attackable_targets(battle, unit)
+	if not targets.is_empty():
+		return AttackCommand.new(unit.id, targets[0].id)
+	var goal := battle.center_cell()
+	var nearest := 1000
+	for enemy in Vision.visible_enemies(battle, BattleSetup.SIDE_PLAYER):
+		if Hex.distance(unit.coord, enemy.coord) < nearest:
+			nearest = Hex.distance(unit.coord, enemy.coord)
+			goal = enemy.coord
+	var best := unit.coord
+	for cell: Vector2i in BattleRules.reachable_cells(battle, unit):
+		if Hex.distance(cell, goal) < Hex.distance(best, goal):
+			best = cell
+	return MoveCommand.new(unit.id, best) if best != unit.coord else WaitCommand.new(unit.id)

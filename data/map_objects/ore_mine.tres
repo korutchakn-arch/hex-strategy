@@ -14,5 +14,5 @@ icon = ExtResource("2_icon")
 allowed_biomes = PackedStringArray("hills", "mountains")
 description = "Добывает железо."
 capturable = true
-guards = Array[ExtResource("3_unit")]([ExtResource("g_bone_guard"), ExtResource("g_bone_guard"), ExtResource("g_bone_guard"), ExtResource("g_bone_guard")])
+guards = Array[ExtResource("3_unit")]([ExtResource("g_bone_guard"), ExtResource("g_bone_guard"), ExtResource("g_bone_guard")])
 income = Dictionary[String, int]({"iron": 10})

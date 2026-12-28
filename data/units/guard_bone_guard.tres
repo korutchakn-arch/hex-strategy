@@ -6,9 +6,9 @@
 script = ExtResource("1_def")
 id = "guard_bone_guard"
 display_name = "Костяной страж"
-max_hp = 24
-attack = 6
-defense = 3
+max_hp = 18
+attack = 5
+defense = 2
 initiative = 9
 speed = 3
 vision = 4

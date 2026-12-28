@@ -232,7 +232,7 @@ func _show_battle_report() -> void:
 		CaptureRules.Outcome.VICTORY:
 			_announce_capture(object)
 		CaptureRules.Outcome.DEFEAT:
-			_add_message("Поражение: отряд отошёл к замку, день потерян", Color(0.95, 0.5, 0.4))
+			_add_message("Отряд погиб. У замка собран новый, день потерян", Color(0.95, 0.5, 0.4))
 		CaptureRules.Outcome.RETREAT:
 			_add_message("Отряд отступил, охрана осталась на месте", Color(0.9, 0.88, 0.82))
 
