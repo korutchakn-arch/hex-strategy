@@ -88,6 +88,13 @@ Medieval Buildings Vol 1 и тоже не публикуется. Если фа�
 остаётся значок замка. Путь и размер на экране задаются в
 `data/map_objects/main_castle.tres` (`map_art_path`, `map_art_width`).
 
+Для смены суток у замка две производные картинки рядом с исходной:
+`Castle_Human_day.png` (огни в окнах погашены) и `Castle_Human_lights.png`
+(только огни, ночью кладутся поверх). Их делает
+`python tools/make_castle_day.py assets/Castle/Castle_Human.png`; после
+правки исходного замка скрипт нужно запустить заново. Свет по времени суток
+настраивается в `scenes/world_map/day_cycle.gd`.
+
 ## Тесты (GUT)
 
 1. AssetLib (вкладка сверху в редакторе) → поиск «GUT» → Download → Install.

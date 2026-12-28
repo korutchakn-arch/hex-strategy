@@ -64,6 +64,11 @@ void fragment() {
 """
 
 var map: WorldMap
+## Куда класть огни построек (окна замка). Слой лежит выше затемнения
+## ночи, поэтому огни не темнеют. Задаёт сцена карты.
+var lights_layer: Node2D
+## Огни построек для шейдера ночи: Vector3(x, y на карте, радиус света).
+var light_points: Array = []
 var _textures := {}
 var _pack_material: ShaderMaterial
 var _has_pack := false
@@ -86,6 +91,10 @@ func set_map(world_map: WorldMap) -> void:
 		if child is Sprite2D:
 			child.queue_free()
 	_clear_zones.clear()
+	light_points.clear()
+	if lights_layer:
+		for child in lights_layer.get_children():
+			child.queue_free()
 	for o in map.objects:
 		if _has_art(o.def):
 			var half := o.def.map_art_width * 0.62
@@ -114,6 +123,16 @@ func _add_art(o: MapObject) -> void:
 	s.modulate = Color(0.92, 0.92, 0.92)
 	s.position = Iso.to_screen(o.position)
 	add_child(s)
+	var lights_path := o.def.map_art_lights_path
+	if lights_layer and lights_path != "" and ResourceLoader.exists(lights_path):
+		var glow := Sprite2D.new()
+		glow.texture = load(lights_path)
+		glow.centered = false
+		glow.offset = s.offset
+		glow.scale = s.scale
+		glow.position = s.position
+		lights_layer.add_child(glow)
+		light_points.append(Vector3(o.position.x, o.position.y, o.def.map_art_width * 0.6))
 
 
 func _in_clear_zone(map_pos: Vector2) -> bool:

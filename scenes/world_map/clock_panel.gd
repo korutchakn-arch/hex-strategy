@@ -94,6 +94,7 @@ func _ready() -> void:
 func show_clock(clock: GameClock, preview_minutes: float, preview_is_order: bool) -> void:
 	_day_label.text = "День %d из %d" % [mini(clock.day, clock.days_total), clock.days_total]
 	_time_label.text = ClockRules.format_clock(clock.time_of_day_minutes())
+	_time_label.tooltip_text = "Время на часах отряда: %s" % DayCycle.part_of_day(clock.time_of_day_minutes()).to_lower()
 	_days_strip.set_days(clock.day, clock.days_total, clock.finished)
 	if clock.player_count > 1:
 		_turn_label.text = "Ход игрока %d из %d · один ход = одни сутки" % [clock.active_player + 1, clock.player_count]
