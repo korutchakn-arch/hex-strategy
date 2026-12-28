@@ -190,16 +190,68 @@ func test_all_out_defense_and_rest() -> void:
 	assert_eq(me.stamina, b.rest_stamina)
 
 
-func test_feint_opens_target_for_next_turn_only() -> void:
-	var fight := _duel(_def(10, 12), _def(10, 11))
-	var me := fight.fighters[0]
+func _feint(fight: Fight) -> void:
 	_do(fight, FightCommand.maneuver(M.FEINT))
 	_do(fight, FightCommand.strike(1))
+
+
+func test_feint_penalty_is_attack_difference() -> void:
+	var fight := _duel(_def(10, 14), _def(10, 11))
+	var target := fight.fighters[1]
+	target.defense_ready = false
+	_feint(fight)
+	assert_eq(target.feint_penalty, 3)
 	_do(fight, FightCommand.end())
 	_do(fight, FightCommand.end())
-	assert_eq(FightingSystem.forecast(me, fight.fighters[1])["damage"], 8)
+	assert_eq(FightingSystem.forecast(fight.fighters[0], target)["guard"], FightStats.guard(target.def) - 3)
+
+
+func test_feint_works_for_one_strike_of_any_ally() -> void:
+	var fight := _duel(_def(10, 14), _def(10, 11))
+	fight.add(Fighter.new(_def(10, 9), 0, Vector2i(1, -1), 5))
+	fight.queue.insert(1, 2)
+	var target := fight.fighters[1]
+	target.defense_ready = false
+	target.facing = 2
+	_feint(fight)
 	_do(fight, FightCommand.end())
-	assert_eq(me.feint_target, -1)
+	assert_eq(fight.active().id, 2)
+	var hit: Dictionary = _hits(_do(fight, FightCommand.strike(1)))[0]
+	assert_eq(hit["feint"], 3)
+	assert_eq(hit["guard"], 2)
+	assert_eq(target.feint_penalty, 0)
+
+
+func test_feint_needs_higher_attack() -> void:
+	var fight := _duel(_def(10, 12), _def(10, 12))
+	_do(fight, FightCommand.maneuver(M.FEINT))
+	assert_ne(FightingSystem.validate(fight, FightCommand.strike(1)), "")
+	fight.fighters[0].def.weapon_skill = 2
+	assert_eq(FightingSystem.validate(fight, FightCommand.strike(1)), "")
+
+
+func test_feint_extra_penalty_goes_to_shield_and_stops_dodge() -> void:
+	var shielded := Fighter.new(STALWART, 1, Vector2i(1, 0), 3)
+	shielded.defense_ready = false
+	shielded.feint_penalty = FightStats.guard(STALWART) + 1
+	var attacker := Fighter.new(_def(18), 0, Vector2i.ZERO, 0)
+	var hit := FightingSystem.forecast(attacker, shielded)
+	assert_eq(hit["guard"], 0)
+	assert_eq(hit["block"], FightStats.block(STALWART) - 1)
+	var dodger := Fighter.new(DODGER, 1, Vector2i(1, 0), 3)
+	assert_eq(FightingSystem.forecast(attacker, dodger)["defense"], "dodge")
+	dodger.feint_penalty = 1
+	assert_eq(FightingSystem.forecast(attacker, dodger)["defense"], "")
+
+
+func test_unused_feint_expires_after_next_turn() -> void:
+	var fight := _duel(_def(10, 14), _def(10, 11))
+	_feint(fight)
+	for i in 2:
+		_do(fight, FightCommand.end())
+	assert_gt(fight.fighters[1].feint_penalty, 0)
+	_do(fight, FightCommand.end())
+	assert_eq(fight.fighters[1].feint_penalty, 0)
 
 
 func test_waiting_fighter_strikes_first() -> void:

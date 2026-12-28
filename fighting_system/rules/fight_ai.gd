@@ -112,6 +112,9 @@ static func _score(fight: Fight, me: Fighter) -> float:
 		threat.guard = maxi(0, threat.guard - int(hit["guard"]))
 		threat.block -= int(hit["block"])
 		threat.defense_used = threat.defense_used or hit["defense"] != ""
+		threat.feint_penalty = 0  # финт работает на один удар
+		if foe.feint_penalty > 0:
+			best_next = maxf(best_next, _ally_feint_gain(fight, me, foe))
 		if distance == 1 and me.waiting:
 			continue
 		# Что даст следующий удар по этому врагу (здесь виден смысл финта).
@@ -130,3 +133,19 @@ static func _score(fight: Fight, me: Fighter) -> float:
 	if me.waiting and nearest > 1 and nearest <= 5:
 		score += 0.3 * FightStats.damage(me.def) * caution - 1.5 * me.idle_waits
 	return score - 0.6 * nearest * (1 + me.idle_waits)
+
+
+## Сколько лишнего урона нанесёт по обманутому врагу союзник, который до него дотянется.
+static func _ally_feint_gain(fight: Fight, me: Fighter, foe: Fighter) -> float:
+	var alert := foe.copy()
+	alert.feint_penalty = 0
+	var best := 0.0
+	for ally in fight.fighters:
+		if ally == me or ally.side != me.side or not ally.is_alive() \
+				or Hex.distance(ally.coord, foe.coord) > 2:
+			continue
+		var striker := ally.copy()
+		FightingSystem.refresh(striker)
+		best = maxf(best, int(FightingSystem.forecast(striker, foe)["damage"])
+			- int(FightingSystem.forecast(striker, alert)["damage"]))
+	return best

@@ -30,8 +30,10 @@ var pursuit_left: int = 1
 var waiting: bool = false
 ## Сколько ходов подряд ожидание ничего не дало (ИИ по нему теряет терпение).
 var idle_waits: int = 0
-## Кого боец обманул финтом и сколько ещё своих ходов это действует.
-var feint_target: int = -1
+## Бойца обманули финтом: штраф его защите на один следующий удар любого врага.
+## feint_by — кто обманул, feint_turns — сколько ещё концов его хода штраф живёт.
+var feint_penalty: int = 0
+var feint_by: int = -1
 var feint_turns: int = 0
 
 
@@ -60,6 +62,6 @@ func copy() -> Fighter:
 	var f := Fighter.new(def, side, coord, facing)
 	for key: String in ["id", "turn_start", "hp", "stamina", "reserved", "guard", "block", "maneuver", "technique",
 			"defense_ready", "defense_used", "stalwart_used", "pursuit_left", "waiting", "idle_waits",
-			"feint_target", "feint_turns"]:
+			"feint_penalty", "feint_by", "feint_turns"]:
 		f.set(key, get(key))
 	return f

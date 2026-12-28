@@ -17,6 +17,7 @@ extends Resource
 ## Порог первой ступени = сила * это число (кг). Вторая ступень вдвое, третья втрое.
 @export var load_step_per_strength: float = 1.5
 @export var guard_per_load: int = 1
+@export var attack_per_load: int = 1
 @export var initiative_per_load: int = 2
 @export var base_move: int = 4
 

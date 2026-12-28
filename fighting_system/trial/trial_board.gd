@@ -95,7 +95,7 @@ func play(event: Dictionary) -> void:
 			await _play_hit(event)
 		"feint":
 			_turn_to(event["id"], event["target"])
-			_float(event["target"], "обманут", Color(0.95, 0.8, 0.4))
+			_float(event["target"], "обманут −%d" % event["penalty"], Color(0.95, 0.8, 0.4))
 			await get_tree().create_timer(0.4).timeout
 		"stamina":
 			_float(event["id"], "+%d выносливости" % event["amount"], Color(0.5, 0.8, 1.0))

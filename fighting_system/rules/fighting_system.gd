@@ -109,6 +109,8 @@ static func validate(fight: Fight, cmd: FightCommand) -> String:
 		FightCommand.Kind.STRIKE:
 			for target in strike_targets(fight):
 				if target.id == cmd.value:
+					if f.maneuver == M.FEINT and feint_power(f, target) <= 0:
+						return "Финт не выйдет: атака врага не ниже твоей"
 					return ""
 			return "Эту цель сейчас не ударить"
 		FightCommand.Kind.TURN:
@@ -151,6 +153,17 @@ static func execute(fight: Fight, cmd: FightCommand) -> Dictionary:
 
 # --- Удар ---
 
+## Насколько финт снизит защиту цели: разница атак. 0 — цель не обмануть.
+static func feint_power(attacker: Fighter, target: Fighter) -> int:
+	return maxi(0, FightStats.attack(attacker.def) - FightStats.attack(target.def))
+
+
+static func _clear_feint(target: Fighter) -> void:
+	target.feint_penalty = 0
+	target.feint_by = -1
+	target.feint_turns = 0
+
+
 ## Точный исход удара без изменения состояния: из него берут подсказку, ИИ и сами
 ## правила. Порядок: уворот, щит, защита, броня, стиль стойкого.
 static func forecast(attacker: Fighter, target: Fighter, reaction := false) -> Dictionary:
@@ -165,21 +178,21 @@ static func forecast(attacker: Fighter, target: Fighter, reaction := false) -> D
 		if attacker.technique == T.POWER:
 			raw += b.power_bonus
 			power = true
-	var feinted := attacker.feint_target == target.id
 	var exposed := target.maneuver == M.ALL_OUT_ATTACK
 	var result := {
 		"attacker": attacker.id, "target": target.id, "arc": arc, "raw": raw,
-		"feinted": feinted, "exposed": exposed, "defense": "", "defense_cost": 0,
+		"feint": target.feint_penalty, "exposed": exposed, "defense": "", "defense_cost": 0,
 		"block": 0, "guard": 0, "bonus_guard": 0, "armor": 0, "toughness": 0, "damage": 0,
 	}
-	var no_defense := feinted or exposed or arc == Arc.REAR
+	var no_defense := exposed or arc == Arc.REAR
 	var breaks_shield := power and FightStats.has_style(attacker.def, FighterDef.Style.BRUTE)
 	_absorb(result, target, no_defense, breaks_shield, 0)
 
 	# Защита за выносливость срабатывает, только если удар иначе ранит.
 	if result["damage"] > 0 and not no_defense and target.defense_ready and not target.defense_used:
 		if FightStats.has_style(target.def, FighterDef.Style.DODGER):
-			if target.spare_stamina() >= b.dodge_cost:
+			# Обманутый финтом ловкач уворачивается не туда.
+			if target.feint_penalty == 0 and target.spare_stamina() >= b.dodge_cost:
 				result.merge({"defense": "dodge", "defense_cost": b.dodge_cost, "block": 0,
 					"guard": 0, "armor": 0, "toughness": 0, "damage": 0}, true)
 		elif target.spare_stamina() >= b.desperate_cost:
@@ -203,8 +216,11 @@ static func _absorb(result: Dictionary, target: Fighter, no_defense: bool,
 		# Сбоку можно отбить не больше половины удара.
 		@warning_ignore("integer_division")
 		var limit: int = left / 2 if result["arc"] == Arc.SIDE else left
-		result["block"] = 0 if breaks_shield else mini(target.block, limit)
-		result["guard"] = mini(target.guard + bonus_guard, limit - int(result["block"]))
+		# Финт отнимает сначала защиту, остаток штрафа снимается со щита.
+		var guard := target.guard + bonus_guard - target.feint_penalty
+		var shield := 0 if breaks_shield else maxi(0, target.block + mini(0, guard))
+		result["block"] = mini(shield, limit)
+		result["guard"] = mini(maxi(0, guard), limit - int(result["block"]))
 		left -= int(result["block"]) + int(result["guard"])
 	result["armor"] = mini(left, FightStats.armor(target.def))
 	left -= int(result["armor"])
@@ -226,12 +242,16 @@ static func _apply_hit(fight: Fight, attacker: Fighter, target: Fighter, events:
 	target.guard += int(hit["bonus_guard"]) - int(hit["guard"])
 	if hit["toughness"] > 0:
 		target.stalwart_used = true
+	_clear_feint(target)
 	target.hp = maxi(0, target.hp - int(hit["damage"]))
 	hit["type"] = "hit"
 	hit["reason"] = reason
 	events.append(hit)
 	if not target.is_alive():
 		fight.queue.erase(target.id)
+		for other in fight.fighters:
+			if other.feint_by == target.id:
+				_clear_feint(other)
 		events.append({"type": "death", "id": target.id})
 
 
@@ -239,16 +259,18 @@ static func _strike_command(fight: Fight, f: Fighter, target: Fighter, events: A
 	fight.struck = true
 	if f.maneuver == M.FEINT:
 		f.facing = direction_to(f.coord, target.coord)
-		f.feint_target = target.id
-		f.feint_turns = 2  # остаток этого хода и весь следующий
-		events.append({"type": "feint", "id": f.id, "target": target.id})
+		var power := feint_power(f, target)
+		if power >= target.feint_penalty:
+			target.feint_penalty = power
+			target.feint_by = f.id
+			target.feint_turns = 2  # до конца следующего хода обманувшего
+		events.append({"type": "feint", "id": f.id, "target": target.id, "penalty": power})
 		return
 	if f.technique in [T.POWER, T.FLURRY]:
 		_pay_technique(f)
 	_apply_hit(fight, f, target, events)
 	if f.technique == T.FLURRY and target.is_alive():
 		_apply_hit(fight, f, target, events)
-	f.feint_target = -1
 
 
 static func _set_technique(f: Fighter, technique: int) -> void:
@@ -313,9 +335,11 @@ static func _end_turn(fight: Fight, f: Fighter, events: Array[Dictionary]) -> vo
 			f.stamina = mini(FightStats.max_stamina(f.def), before + FightStats.BALANCE.rest_stamina)
 			events.append({"type": "stamina", "id": f.id, "amount": f.stamina - before})
 	_set_technique(f, T.NONE)
-	f.feint_turns = maxi(0, f.feint_turns - 1)
-	if f.feint_turns == 0:
-		f.feint_target = -1
+	for other in fight.fighters:
+		if other.feint_by == f.id:
+			other.feint_turns -= 1
+			if other.feint_turns <= 0:
+				_clear_feint(other)
 	_next_turn(fight, f, events)
 
 

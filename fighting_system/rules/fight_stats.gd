@@ -44,7 +44,12 @@ static func load_level(d: FighterDef) -> int:
 	return clampi(ceili(weight(d) / free_weight(d)) - 1, 0, 3)
 
 
-# --- Ловкость: защита и очередь хода. Нагрузка мешает обеим ---
+# --- Ловкость: атака, защита и очередь хода. Нагрузка мешает всем трём ---
+
+## Атака: насколько искусно боец владеет оружием. Решает, выйдет ли финт.
+static func attack(d: FighterDef) -> int:
+	return maxi(0, d.agility + d.weapon_skill - load_level(d) * BALANCE.attack_per_load)
+
 
 static func guard(d: FighterDef) -> int:
 	return maxi(0, d.agility - BALANCE.guard_offset - load_level(d) * BALANCE.guard_per_load)

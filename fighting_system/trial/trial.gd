@@ -139,8 +139,8 @@ func _setup_card(index: int) -> Control:
 		col.add_child(row)
 	col.add_child(_label("Сумма атрибутов: %d" % (d.strength + d.agility + d.constitution), 14, DIM))
 	col.add_child(_label("Здоровье %d · выносливость %d" % [FightStats.max_hp(d), FightStats.max_stamina(d)], 15, TEXT))
-	col.add_child(_label("Урон %d · защита %d · щит %d · броня %d" % [
-		FightStats.damage(d), FightStats.guard(d), FightStats.block(d), FightStats.armor(d)], 15, TEXT))
+	col.add_child(_label("Атака %d · урон %d · защита %d · щит %d · броня %d" % [
+		FightStats.attack(d), FightStats.damage(d), FightStats.guard(d), FightStats.block(d), FightStats.armor(d)], 15, TEXT))
 	col.add_child(_label("Ход %d · очередь %d" % [FightStats.move(d), FightStats.initiative(d)], 15, TEXT))
 	col.add_child(_label("Несёт %s кг: %s (свободно до %s)" % [_kg(FightStats.weight(d)),
 		FightStats.LOAD_NAMES[FightStats.load_level(d)], _kg(FightStats.free_weight(d))], 15, TEXT))
@@ -397,7 +397,7 @@ func _fighter_card(f: Fighter) -> Control:
 	var active := fight.active() == f
 	col.add_child(_label(("▶ " if active else "") + f.def.display_name, 17, GOLD if active else color))
 	col.add_child(_label("Здоровье %d/%d" % [f.hp, FightStats.max_hp(f.def)], 14, TEXT))
-	col.add_child(_label("Выносливость %d/%d" % [f.stamina, FightStats.max_stamina(f.def)], 14, TEXT))
+	col.add_child(_label("Выносливость %d/%d · атака %d" % [f.stamina, FightStats.max_stamina(f.def), FightStats.attack(f.def)], 14, TEXT))
 	col.add_child(_label("Защита %d · щит %d · броня %d" % [f.guard, f.block, FightStats.armor(f.def)], 14, TEXT))
 	var state := _state_text(f)
 	if state != "":
@@ -422,8 +422,8 @@ func _state_text(f: Fighter) -> String:
 				parts.append("уворот готов")
 		elif f.stamina >= FightStats.BALANCE.desperate_cost:
 			parts.append("отчаянная защита готова")
-	if f.feint_target >= 0:
-		parts.append("обманул: " + fight.fighters[f.feint_target].def.display_name)
+	if f.feint_penalty > 0:
+		parts.append("обманут: −%d защиты на один удар" % f.feint_penalty)
 	return ", ".join(parts)
 
 
@@ -448,7 +448,13 @@ func _update_hint() -> void:
 ## Исход считают сами правила на копии боя, поэтому подсказка всегда точна.
 func _strike_preview(target: Fighter) -> String:
 	if fight.active().maneuver == FightMoves.Maneuver.FEINT:
-		return "ЛКМ: обмануть. В следующий ход твой удар по этой цели пройдёт мимо защиты, щита и уворота."
+		var mine := FightStats.attack(fight.active().def)
+		var theirs := FightStats.attack(target.def)
+		if mine <= theirs:
+			return "Финт не выйдет: твоя атака %d, у врага %d." % [mine, theirs]
+		return "ЛКМ: обмануть. Атака %d против %d: защита врага −%d на один следующий удар, твой или союзника.%s" % [
+			mine, theirs, mine - theirs,
+			" От этого удара он не увернётся." if FightStats.has_style(target.def, FighterDef.Style.DODGER) else ""]
 	var sim := fight.copy()
 	var lines: PackedStringArray = []
 	for event: Dictionary in FightingSystem.execute(sim, FightCommand.strike(target.id))["events"]:
@@ -475,8 +481,8 @@ static func _hit_text(hit: Dictionary) -> String:
 		if hit[part[0]] > 0:
 			parts.append("%s −%d" % [part[1], hit[part[0]]])
 	var text := "Удар %d %s" % [hit["raw"], FightingSystem.ARC_NAMES[hit["arc"]]]
-	if hit["feinted"]:
-		text += " после финта"
+	if hit["feint"] > 0:
+		text += ", финт −%d к защите" % hit["feint"]
 	if hit["exposed"]:
 		text += ", цель открыта"
 	if hit["defense"] == "desperate":
@@ -514,7 +520,7 @@ func _write_log(event: Dictionary) -> void:
 			_log_line("%s бьёт%s: %s. %s" % [_name(event["attacker"]),
 				" " + reason if reason != "" else "", _name(event["target"]), _hit_text(event)])
 		"feint":
-			_log_line("%s обманывает: %s" % [_name(event["id"]), _name(event["target"])])
+			_log_line("%s обманывает: %s, защита −%d" % [_name(event["id"]), _name(event["target"]), event["penalty"]])
 		"stamina":
 			_log_line("%s: выносливость +%d" % [_name(event["id"]), event["amount"]])
 		"death":
