@@ -31,6 +31,9 @@ enum AttackKind { MELEE, RANGED }
 @export var sprite_face: PackedStringArray = []
 ## Волосы: не рисуются, если шлем их закрывает (ItemDef.hides_hair).
 @export var sprite_hair: String = ""
+## Временная графика (прототип): заменить перед релизом, см. AI_CONTENT.md.
+## Тест test_placeholder_art следит, чтобы каждый такой боец был в списке.
+@export var placeholder_art: bool = false
 @export_group("")
 
 ## С чем боец выходит в бой. Сейчас набор фиксированный для класса;

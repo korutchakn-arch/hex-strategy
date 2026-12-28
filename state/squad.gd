@@ -2,11 +2,13 @@ class_name Squad
 extends RefCounted
 ## Слой 2, состояние. Отряд на карте мира. Движется непрерывно (не по клеткам):
 ## позиция в координатах карты, маршрут = список точек.
-## Бойцы отряда (UnitGroup) добавятся позже.
 
 var id: int
 ## Индекс игрока-владельца, -1 = нейтралы.
 var owner: int
+## Бойцы отряда. Это те же Unit, что выходят в бой: раны и экипировка
+## остаются на них между боями. Стартовый состав собирает SquadSetup.
+var group: UnitGroup
 var position: Vector2
 ## Регион, в котором отряд сейчас стоит.
 var region_id: int
@@ -29,6 +31,7 @@ var speed: float = 45.0
 func _init(squad_id: int, squad_owner: int, region: MapRegion) -> void:
 	id = squad_id
 	owner = squad_owner
+	group = UnitGroup.new(owner, UnitGroup.Controller.PLAYER if owner == 0 else UnitGroup.Controller.AI)
 	region_id = region.id
 	position = region.center
 

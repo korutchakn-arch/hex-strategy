@@ -45,6 +45,12 @@ static func frame_count(anim: String) -> int:
 	return total
 
 
+## Кадр стойки: туда-обратно 0 1 2 1, без рывка с последнего кадра на первый.
+static func idle_frame(time: float) -> int:
+	const CYCLE: Array[int] = [0, 1, 2, 1]
+	return CYCLE[int(time * float(ANIMS["idle"]["fps"])) % CYCLE.size()]
+
+
 ## Первая колонка анимации в атласе.
 static func first_column(anim: String) -> int:
 	var column := 0

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="UnitDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/defs/unit_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = "guard_crypt_knight"
+display_name = "Склепный рыцарь"
+max_hp = 36
+attack = 7
+defense = 5
+initiative = 6
+speed = 3
+vision = 4
+body = "skeleton"
+sprite_body = PackedStringArray("res://assets/prototype/crypt_knight")
+placeholder_art = true

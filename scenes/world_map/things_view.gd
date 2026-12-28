@@ -9,6 +9,7 @@ const ART := "res://assets/dark_fantasy/"
 ## (лицензия), поэтому без него карта берёт картинки из assets/dark_fantasy.
 const NATURE := "res://assets/Nature Pack Vol 1/"
 const OBJECT_SCALE := 0.75
+const ObjectMarker := preload("res://scenes/world_map/object_marker.gd")
 
 ## Пак яркий и летний: затемняем и обесцвечиваем, как на арене боя.
 const SPRITE_SATURATION := 0.58
@@ -88,7 +89,7 @@ func set_map(world_map: WorldMap) -> void:
 		_pack_material.shader = shader
 		_pack_material.set_shader_parameter("saturation", SPRITE_SATURATION)
 	for child in get_children():
-		if child is Sprite2D:
+		if child is Sprite2D or child is ObjectMarker:
 			child.queue_free()
 	_clear_zones.clear()
 	light_points.clear()
@@ -99,6 +100,9 @@ func set_map(world_map: WorldMap) -> void:
 		if _has_art(o.def):
 			var half := o.def.map_art_width * 0.62
 			_clear_zones.append([Iso.to_screen(o.position) + Vector2(0, -10), half, half * 0.57])
+		elif o.def.capturable:
+			# Перед объектом стоят охрана и отряд: деревья не должны их закрывать.
+			_clear_zones.append([Iso.to_screen(o.position) + Vector2(0, 26), 62.0, 56.0])
 	for r in map.regions:
 		_scatter_decor(r)
 	for o in map.objects:
@@ -106,6 +110,10 @@ func set_map(world_map: WorldMap) -> void:
 			_add_art(o)
 		else:
 			_add_sprite(o.position, o.def.icon, OBJECT_SCALE, Color.WHITE, 4.0)
+		if o.def.capturable:
+			var marker := ObjectMarker.new()
+			marker.setup(o)
+			add_child(marker)
 
 
 static func _has_art(def: MapObjectDef) -> bool:
