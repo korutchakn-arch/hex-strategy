@@ -7,5 +7,5 @@
 script = ExtResource("1")
 id = "shield"
 weight = 5.0
-shield = 3
+shield = 30
 item = ExtResource("2")

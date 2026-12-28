@@ -2,42 +2,39 @@ class_name FightCommand
 extends RefCounted
 ## Одно действие активного бойца. Игрок и ИИ пользуются одними командами.
 
-enum Kind { MANEUVER, TECHNIQUE, DEFENSE_READY, MOVE, STRIKE, TURN, END }
+enum Kind { MOVE, ACT, TURN, DEFENSE_READY, END }
 
 var kind: Kind
-## Манёвр, приём, id цели, направление или 0/1 — смотря по kind.
+## Приём, направление или 0/1 — смотря по kind.
 var value: int = 0
+## id цели приёма, -1 — без цели.
+var target: int = -1
 var cell: Vector2i
 
 
-func _init(command_kind: Kind, command_value: int = 0, target_cell: Vector2i = Vector2i.ZERO) -> void:
+func _init(command_kind: Kind, command_value: int = 0) -> void:
 	kind = command_kind
 	value = command_value
-	cell = target_cell
-
-
-static func maneuver(id: int) -> FightCommand:
-	return FightCommand.new(Kind.MANEUVER, id)
-
-
-static func technique(id: int) -> FightCommand:
-	return FightCommand.new(Kind.TECHNIQUE, id)
-
-
-static func defense_ready(on: bool) -> FightCommand:
-	return FightCommand.new(Kind.DEFENSE_READY, int(on))
 
 
 static func move(to: Vector2i) -> FightCommand:
-	return FightCommand.new(Kind.MOVE, 0, to)
+	var cmd := FightCommand.new(Kind.MOVE)
+	cmd.cell = to
+	return cmd
 
 
-static func strike(target_id: int) -> FightCommand:
-	return FightCommand.new(Kind.STRIKE, target_id)
+static func act(technique: int, target_id: int = -1) -> FightCommand:
+	var cmd := FightCommand.new(Kind.ACT, technique)
+	cmd.target = target_id
+	return cmd
 
 
 static func turn(direction: int) -> FightCommand:
 	return FightCommand.new(Kind.TURN, direction)
+
+
+static func defense_ready(on: bool) -> FightCommand:
+	return FightCommand.new(Kind.DEFENSE_READY, int(on))
 
 
 static func end() -> FightCommand:

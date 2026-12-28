@@ -1,69 +1,38 @@
 class_name FightStats
 extends RefCounted
-## Что даёт каждый атрибут. Вся связь «атрибут → число» только здесь.
+## Что дают атрибуты, вес и снаряжение. Вся связь «атрибут → число» только здесь.
 
 const BALANCE: FightBalance = preload("res://fighting_system/data/balance.tres")
 
 
-# --- Телосложение ---
+# --- Телосложение: здоровье и выносливость ---
 
 static func max_hp(d: FighterDef) -> int:
 	return d.constitution * BALANCE.hp_per_constitution
 
 
 static func max_stamina(d: FighterDef) -> int:
-	@warning_ignore("integer_division")
-	return d.constitution / BALANCE.constitution_per_stamina
+	return maxi(1, roundi(d.constitution * BALANCE.stamina_per_constitution) - weight_penalty(d))
 
 
-# --- Сила: урон в ближнем бою и вес ---
+static func regen(d: FighterDef) -> int:
+	return maxi(1, roundi(d.constitution * BALANCE.regen_per_constitution))
+
+
+# --- Оружие: тяжёлое от могучести, лёгкое от прудкости ---
 
 static func damage(d: FighterDef) -> int:
 	var w := weapon(d)
 	if w == null:
 		return maxi(1, d.strength - BALANCE.attribute_base + 1)
-	return maxi(1, w.damage + d.strength - BALANCE.attribute_base)
+	return maxi(1, w.damage + (d.strength if w.heavy else d.agility) - BALANCE.attribute_base)
 
 
-static func weight(d: FighterDef) -> float:
-	var sum := 0.0
-	for g in d.gear:
-		sum += g.weight
-	return sum
+## Сколько лишней брони сносит тяжёлое оружие. Здоровью этот урон не вредит.
+static func armor_break(d: FighterDef) -> int:
+	var w := weapon(d)
+	return maxi(0, d.strength - BALANCE.attribute_base) if w != null and w.heavy else 0
 
-
-## Сколько кг боец несёт, не замечая веса.
-static func free_weight(d: FighterDef) -> float:
-	return d.strength * BALANCE.load_step_per_strength
-
-
-## Ступень нагрузки 0..3.
-static func load_level(d: FighterDef) -> int:
-	return clampi(ceili(weight(d) / free_weight(d)) - 1, 0, 3)
-
-
-# --- Атака и защита: отдельный слой, от атрибутов не зависит. Нагрузка мешает ---
-
-static func attack(d: FighterDef) -> int:
-	return maxi(0, d.attack - load_level(d) * BALANCE.attack_per_load)
-
-
-## Защита без щита.
-static func defense(d: FighterDef) -> int:
-	return maxi(0, d.defense - load_level(d) * BALANCE.defense_per_load)
-
-
-# --- Ловкость: инициатива. Урон в дальнем бою добавится вместе с луком ---
-
-static func initiative(d: FighterDef) -> int:
-	return d.agility - load_level(d) * BALANCE.initiative_per_load
-
-
-static func move(d: FighterDef) -> int:
-	return maxi(1, BALANCE.base_move - load_level(d))
-
-
-# --- Снаряжение и стиль ---
 
 static func weapon(d: FighterDef) -> FightGear:
 	for g in d.gear:
@@ -72,55 +41,65 @@ static func weapon(d: FighterDef) -> FightGear:
 	return null
 
 
-static func armor(d: FighterDef) -> int:
+# --- Прудкость: инициатива и увороты ---
+
+static func initiative(d: FighterDef) -> int:
+	return d.agility
+
+
+## Тяжёлому и медлительному бойцу уворот закрыт.
+static func can_dodge(d: FighterDef) -> bool:
+	return is_light(d) and d.agility >= BALANCE.dodge_agility
+
+
+## Сколько ударов за раунд боец может отбить. Прудкость добавляет только увороты.
+static func defense_charges(d: FighterDef) -> int:
+	if not can_dodge(d):
+		return BALANCE.defense_charges
+	@warning_ignore("integer_division")
+	return BALANCE.defense_charges + (d.agility - BALANCE.dodge_agility) / BALANCE.agility_per_dodge
+
+
+static func dodge_cost(already_used: int) -> int:
+	return BALANCE.dodge_costs[mini(already_used, BALANCE.dodge_costs.size() - 1)]
+
+
+# --- Вес: порог подвижности и штраф выносливости ---
+
+static func weight(d: FighterDef) -> float:
+	var sum := 0.0
+	for g in d.gear:
+		sum += g.weight
+	return sum
+
+
+static func is_light(d: FighterDef) -> bool:
+	return weight(d) <= BALANCE.light_limit_kg
+
+
+## На сколько вес уменьшает запас выносливости. Могучесть смягчает штраф.
+static func weight_penalty(d: FighterDef) -> int:
+	var forgiven := maxi(0, d.strength - BALANCE.attribute_base) * BALANCE.kg_forgiven_per_strength
+	return maxi(0, ceili((weight(d) - BALANCE.light_limit_kg - forgiven) / BALANCE.kg_per_stamina))
+
+
+static func move(d: FighterDef) -> int:
+	if is_light(d):
+		return BALANCE.light_move + int(d.agility >= BALANCE.fast_agility)
+	return BALANCE.heavy_move - int(weight(d) > BALANCE.slow_weight_kg)
+
+
+# --- Броня и щит ---
+
+static func max_armor(d: FighterDef) -> int:
 	var sum := 0
 	for g in d.gear:
 		sum += g.armor
 	return sum
 
 
-static func shield(d: FighterDef) -> int:
+static func max_shield(d: FighterDef) -> int:
 	var sum := 0
 	for g in d.gear:
 		sum += g.shield
 	return sum
-
-
-static func armor_weight(d: FighterDef) -> float:
-	var sum := 0.0
-	for g in d.gear:
-		if g.is_armor():
-			sum += g.weight
-	return sum
-
-
-## Выполнено ли условие стиля. Если нет, перк не работает.
-static func style_active(d: FighterDef) -> bool:
-	match d.style:
-		FighterDef.Style.DODGER:
-			return armor_weight(d) <= BALANCE.armor_limit_kg
-		FighterDef.Style.BRUTE:
-			return weapon(d) != null and weapon(d).two_handed
-		FighterDef.Style.STALWART:
-			return armor_weight(d) > BALANCE.armor_limit_kg
-		_:
-			return false
-
-
-static func has_style(d: FighterDef, style: FighterDef.Style) -> bool:
-	return d.style == style and style_active(d)
-
-
-static func load_text(d: FighterDef) -> String:
-	return FightTexts.of("load_%d" % load_level(d))
-
-
-static func style_text(d: FighterDef) -> String:
-	var key: String = {
-		FighterDef.Style.DODGER: "style_dodger_hint",
-		FighterDef.Style.BRUTE: "style_brute_hint",
-		FighterDef.Style.STALWART: "style_stalwart_hint",
-	}.get(d.style, "")
-	if key == "":
-		return ""
-	return FightTexts.of(key, {"limit": int(BALANCE.armor_limit_kg), "bonus": BALANCE.stalwart_reduction})

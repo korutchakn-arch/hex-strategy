@@ -2,7 +2,7 @@ class_name FightTexts
 extends Resource
 ## Все названия и подсказки боевой системы. Правятся в одном файле без кода:
 ## fighting_system/data/texts.tres (открыть в редакторе двойным щелчком).
-## Числа в фигурных скобках ({bonus}, {limit}) подставляет игра, их не трогать.
+## Числа в фигурных скобках ({run}, {weak}) подставляет игра, их не трогать.
 
 const PATH := "res://fighting_system/data/texts.tres"
 
@@ -10,8 +10,6 @@ const PATH := "res://fighting_system/data/texts.tres"
 @export var strength: String = ""
 @export var agility: String = ""
 @export var constitution: String = ""
-@export var attack: String = ""
-@export var defense: String = ""
 @export var health: String = ""
 @export var stamina: String = ""
 @export var damage: String = ""
@@ -19,49 +17,48 @@ const PATH := "res://fighting_system/data/texts.tres"
 @export var shield: String = ""
 @export var initiative: String = ""
 @export var move: String = ""
-@export var toughness: String = ""
+@export var charges: String = ""
+@export var light: String = ""
+@export var heavy: String = ""
+@export var exposed: String = ""
+@export var feinted: String = ""
+@export var behind: String = ""
+@export var follow_up: String = ""
+@export var surrounded: String = ""
 
-@export_group("Нагрузка")
-@export var load_0: String = ""
-@export var load_1: String = ""
-@export var load_2: String = ""
-@export var load_3: String = ""
+@export_group("Активная защита и расчёт удара")
+@export var defense: String = ""
+@export_multiline var defense_hint: String = ""
+@export var dodge: String = ""
+@export var block: String = ""
+@export var parry: String = ""
+@export var glance: String = ""
+@export var disadvantage: String = ""
 
-@export_group("Манёвры")
-@export var maneuver_attack: String = ""
-@export_multiline var maneuver_attack_hint: String = ""
-@export var maneuver_on_the_move: String = ""
-@export_multiline var maneuver_on_the_move_hint: String = ""
-@export var maneuver_all_out_attack: String = ""
-@export_multiline var maneuver_all_out_attack_hint: String = ""
-@export var maneuver_all_out_defense: String = ""
-@export_multiline var maneuver_all_out_defense_hint: String = ""
-@export var maneuver_feint: String = ""
-@export_multiline var maneuver_feint_hint: String = ""
-@export var maneuver_counter: String = ""
-@export_multiline var maneuver_counter_hint: String = ""
-@export var maneuver_rest: String = ""
-@export_multiline var maneuver_rest_hint: String = ""
-
-@export_group("Приёмы за выносливость")
-@export var technique_rush: String = ""
-@export_multiline var technique_rush_hint: String = ""
-@export var technique_power: String = ""
-@export_multiline var technique_power_hint: String = ""
+@export_group("Приёмы")
+@export var technique_strike: String = ""
+@export_multiline var technique_strike_hint: String = ""
+@export var technique_charge: String = ""
+@export_multiline var technique_charge_hint: String = ""
+@export var technique_feint: String = ""
+@export_multiline var technique_feint_hint: String = ""
 @export var technique_flurry: String = ""
 @export_multiline var technique_flurry_hint: String = ""
-@export var technique_dodge: String = ""
-@export_multiline var technique_dodge_hint: String = ""
-@export var technique_desperate: String = ""
-@export_multiline var technique_desperate_hint: String = ""
+@export var technique_all_out: String = ""
+@export_multiline var technique_all_out_hint: String = ""
+@export var technique_total_defense: String = ""
+@export_multiline var technique_total_defense_hint: String = ""
+@export var technique_counter: String = ""
+@export_multiline var technique_counter_hint: String = ""
+@export var technique_rest: String = ""
+@export_multiline var technique_rest_hint: String = ""
+@export var technique_retreat: String = ""
+@export_multiline var technique_retreat_hint: String = ""
 
-@export_group("Бойцы и стили")
+@export_group("Бойцы")
 @export var fighter_dodger: String = ""
-@export_multiline var style_dodger_hint: String = ""
 @export var fighter_brute: String = ""
-@export_multiline var style_brute_hint: String = ""
 @export var fighter_stalwart: String = ""
-@export_multiline var style_stalwart_hint: String = ""
 
 @export_group("Снаряжение")
 @export var gear_light_sword: String = ""

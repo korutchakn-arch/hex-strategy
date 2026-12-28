@@ -1,9 +1,8 @@
 class_name FightAI
 extends RefCounted
-## ИИ боевой системы. Перебирает ходы (манёвр, приём, клетка, цель), проигрывает
+## ИИ боевой системы. Перебирает ходы (клетка, приём, цель, отход), проигрывает
 ## каждый на копии боя теми же правилами и берёт лучший по оценке положения.
 
-const M := FightMoves.Maneuver
 const T := FightMoves.Technique
 
 
@@ -39,57 +38,73 @@ static func choose_turn(fight: Fight) -> Array[FightCommand]:
 static func _plans(fight: Fight) -> Array:
 	var plans := []
 	var me := fight.active()
-	for maneuver: int in FightMoves.MANEUVERS:
-		var techniques := [T.NONE]
-		techniques.append_array(FightMoves.TECHNIQUES.keys().filter(
-			func(t: int) -> bool: return FightMoves.allows_technique(maneuver, t)))
-		for technique: int in techniques:
-			var setup: Array[FightCommand] = [FightCommand.maneuver(maneuver), FightCommand.technique(technique)]
-			var sim := fight.copy()
-			if FightingSystem.execute(sim, setup[0])["error"] != "" \
-					or FightingSystem.execute(sim, setup[1])["error"] != "":
+	var cells := FightingSystem.reachable(fight)
+	cells[me.coord] = {"steps": 0}
+	for spot: Vector2i in cells:
+		var walk: Array[FightCommand] = []
+		if spot != me.coord:
+			walk.append(FightCommand.move(spot))
+		plans.append(walk)
+		for technique: int in FightMoves.TECHNIQUES:
+			if technique == T.RETREAT or FightMoves.cost(technique, FightStats.BALANCE) > me.stamina:
 				continue
-			var spots: Array = [me.coord]
-			spots.append_array(FightingSystem.reachable(sim).keys())
-			for spot: Vector2i in spots:
-				var walk := setup.duplicate()
-				if spot != me.coord:
-					walk.append(FightCommand.move(spot))
-				if technique == T.NONE:
-					plans.append(walk)
-				if not FightMoves.can_strike(maneuver):
-					continue
-				for enemy in fight.enemies_of(me):
-					if Hex.distance(spot, enemy.coord) == 1:
-						var hit := walk.duplicate()
-						hit.append(FightCommand.strike(enemy.id))
-						plans.append(hit)
+			if not FightMoves.needs_target(technique):
+				if cells[spot]["steps"] < FightStats.BALANCE.run_steps:
+					plans.append(_with(walk, FightCommand.act(technique)))
+				continue
+			if technique == T.CHARGE:
+				if spot == me.coord:
+					for enemy in FightingSystem.targets(fight, T.CHARGE):
+						_add_strike(plans, fight, walk, technique, enemy, FightingSystem.charge_cell(fight, enemy))
+				continue
+			for enemy in fight.enemies_of(me):
+				if Hex.distance(spot, enemy.coord) == 1:
+					_add_strike(plans, fight, walk, technique, enemy, spot)
 	return plans
 
 
-## Куда смотреть в конце хода: чтобы враги были спереди, ближние важнее.
+## Удар, а с перком ещё и удар с отходом на каждую доступную клетку.
+static func _add_strike(plans: Array, fight: Fight, walk: Array[FightCommand], technique: int,
+		enemy: Fighter, spot: Vector2i) -> void:
+	var hit := _with(walk, FightCommand.act(technique, enemy.id))
+	plans.append(hit)
+	var me := fight.active()
+	if not me.def.hit_and_run or technique == T.FEINT:
+		return
+	var retreat := _with(hit, FightCommand.act(T.RETREAT))
+	for cell: Vector2i in FightingSystem.paths_from(fight, me, spot, FightStats.BALANCE.retreat_steps, false):
+		plans.append(_with(retreat, FightCommand.move(cell)))
+
+
+static func _with(plan: Array[FightCommand], cmd: FightCommand) -> Array[FightCommand]:
+	var longer := plan.duplicate()
+	longer.append(cmd)
+	return longer
+
+
+## Куда смотреть в конце хода: чтобы за спиной никого не было, ближние важнее.
 static func _best_facing(fight: Fight, me: Fighter) -> int:
-	var probe := me.copy()
 	var best := me.facing
 	var best_cost := INF
 	for direction in 6:
-		probe.facing = direction
 		var cost := 0.0
 		for enemy in fight.enemies_of(me):
-			cost += FightingSystem.arc_of(probe, enemy.coord) / float(Hex.distance(me.coord, enemy.coord))
+			var turn := absi(FightingSystem.direction_to(me.coord, enemy.coord) - direction)
+			cost += pow(mini(turn, 6 - turn), 2) / Hex.distance(me.coord, enemy.coord)
 		if cost < best_cost - 0.0001:
 			best_cost = cost
 			best = direction
 	return best
 
 
+static func _worth(f: Fighter) -> float:
+	return 15.0 + f.hp + 0.7 * f.armor + 1.2 * f.stamina if f.is_alive() else 0.0
+
+
 static func _score(fight: Fight, me: Fighter) -> float:
 	var score := 0.0
 	for f in fight.fighters:
-		var value := 0.0
-		if f.is_alive():
-			value = 15.0 + f.hp + f.stamina * 1.2
-		score += value if f.side == me.side else -value
+		score += _worth(f) if f.side == me.side else -_worth(f)
 	if not me.is_alive() or fight.winner() >= 0:
 		return score
 
@@ -102,48 +117,36 @@ static func _score(fight: Fight, me: Fighter) -> float:
 		nearest = mini(nearest, distance)
 		var foe := enemy.copy()
 		FightingSystem.refresh(foe)
-		if distance > FightStats.move(foe.def) + 1:
-			continue
-		if distance > 2:
-			foe.maneuver = M.ON_THE_MOVE
-		var hit := FightingSystem.forecast(foe, threat)
-		threat.hp -= int(hit["damage"])
-		threat.stamina -= int(hit["reaction_cost"])
-		threat.hits_taken += 1
-		threat.defense_used = threat.defense_used or hit["reaction"] != ""
-		threat.feint_penalty = 0  # финт работает на один удар
-		if foe.feint_penalty > 0:
-			best_next = maxf(best_next, _ally_feint_gain(fight, me, foe))
+		if distance <= FightStats.move(foe.def) + 1:
+			FightingSystem.apply_forecast(threat, FightingSystem.forecast(fight, foe, threat, T.STRIKE, distance > 2))
 		# Что даст следующий удар по этому врагу (здесь виден смысл финта).
 		if distance <= 2:
-			var next_me := me.copy()
-			next_me.maneuver = M.ATTACK
-			next_me.technique = T.NONE
-			var next_hit := FightingSystem.forecast(next_me, foe)
-			best_next = maxf(best_next, int(next_hit["damage"]) + 1.2 * int(next_hit["reaction_cost"]))
+			best_next = maxf(best_next, _gain(fight, me, foe))
+		if foe.feinted:
+			best_next = maxf(best_next, _ally_feint_gain(fight, me, foe))
 	# Чем дольше никто не бьёт, тем меньше боец боится ответа.
 	var patience := maxi(0, me.idle_turns - 1)
 	var caution := 1.0 / (1.0 + patience)
-	score -= caution * (0.8 * (me.hp - threat.hp) + 1.0 * (me.stamina - threat.stamina))
-	if threat.hp <= 0:
-		score -= 10.0 * caution
+	score -= 0.8 * caution * (_worth(me) - _worth(threat))
 	score += 0.6 * best_next
-	if me.countering and nearest > 1 and nearest <= 5:
+	if me.intercept_ready and nearest > 1 and nearest <= 5:
 		score += 0.3 * FightStats.damage(me.def) * caution
 	return score - 0.6 * nearest * (1 + patience)
 
 
-## Сколько лишнего урона нанесёт по обманутому врагу союзник, который до него дотянется.
+## Сколько потеряет враг от простого удара бойца.
+static func _gain(fight: Fight, striker: Fighter, foe: Fighter) -> float:
+	var hit := FightingSystem.forecast(fight, striker, foe)
+	return int(hit["damage"]) + 0.7 * int(hit["armor_damage"]) + 1.2 * int(hit["cost"])
+
+
+## Сколько лишнего потеряет обманутый враг от союзника, который до него дотянется.
 static func _ally_feint_gain(fight: Fight, me: Fighter, foe: Fighter) -> float:
 	var alert := foe.copy()
-	alert.feint_penalty = 0
+	alert.feinted = false
 	var best := 0.0
 	for ally in fight.fighters:
-		if ally == me or ally.side != me.side or not ally.is_alive() \
-				or Hex.distance(ally.coord, foe.coord) > 2:
-			continue
-		var striker := ally.copy()
-		FightingSystem.refresh(striker)
-		best = maxf(best, int(FightingSystem.forecast(striker, foe)["damage"])
-			- int(FightingSystem.forecast(striker, alert)["damage"]))
+		if ally != me and ally.side == me.side and ally.is_alive() \
+				and Hex.distance(ally.coord, foe.coord) <= 2:
+			best = maxf(best, _gain(fight, ally, foe) - _gain(fight, ally, alert))
 	return best

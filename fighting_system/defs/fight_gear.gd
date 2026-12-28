@@ -6,19 +6,15 @@ extends Resource
 ## Имя берётся из data/texts.tres, поле gear_<id>.
 @export var id: String = ""
 @export var weight: float = 1.0
-## Урон оружия до прибавки от силы. 0 — не оружие.
+## Урон оружия до прибавки от атрибута. 0 — не оружие.
 @export var damage: int = 0
-@export var two_handed: bool = false
-## Броня снимает столько урона с каждого удара.
+## Тяжёлое оружие бьёт от могучести и сильнее ломает броню, лёгкое бьёт от прудкости.
+@export var heavy: bool = false
+## Сколько добавляет к общей полоске брони.
 @export var armor: int = 0
-## Щит: прибавка к защите спереди и сбоку.
+## Прочность щита. 0 — не щит.
 @export var shield: int = 0
 @export var item: ItemDef
-
-
-## Входит ли в «вес брони» для стилей: доспех, шлем, щит.
-func is_armor() -> bool:
-	return armor > 0 or shield > 0
 
 
 func title() -> String:

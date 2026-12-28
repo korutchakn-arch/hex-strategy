@@ -7,5 +7,5 @@
 script = ExtResource("1")
 id = "mail"
 weight = 17.0
-armor = 2
+armor = 26
 item = ExtResource("2")
