@@ -89,9 +89,7 @@ func _current_frame() -> int:
 	if not info["loop"]:
 		return mini(k, n - 1)
 	if _anim == "idle":
-		# Стойка туда-обратно: 0 1 2 1, без рывка с последнего кадра на первый.
-		var cycle := [0, 1, 2, 1]
-		return cycle[k % cycle.size()]
+		return CharacterSheet.idle_frame(_anim_time)
 	return k % n
 
 
