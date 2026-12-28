@@ -37,6 +37,7 @@
 | Что | Где лежит | Чем сделано | Где используется | Как заменить |
 |---|---|---|---|---|
 | Список имён бойцов-людей (кроме Ганса, Отто и Бертольда: их придумал автор) | `data/names/human_names.gd` | Написан ИИ | `rules/squad_setup.gd` | Вписать свои имена в `HumanNames.ALL` |
+| Названия и описания манёвров, приёмов, стилей и снаряжения | `fighting_system/rules/fight_moves.gd`, `fight_stats.gd` (`style_text`), `fighting_system/data/**/*.tres` | Написаны ИИ | Проба боевой системы | Поправить строки в этих файлах |
 
 ## Рисуется кодом (без файлов)
 
@@ -44,6 +45,7 @@
 |---|---|---|
 | Скелеты в бою (тело, голова, руки) | `scenes/battle/pawn_looks.gd` (`draw_body`, `draw_head`, `draw_main_arm`) | Задать `sprite_body` в `data/units/test_skeleton.tres`, как у мечника |
 | Предметы без спрайта: треснувший щит, ржавый топор, ржавая шапель, рваная накидка | `scenes/battle/pawn_looks.gd` (`draw_item`), данные в `data/items/cracked_shield.tres`, `rusty_axe.tres`, `rusty_kettle_hat.tres`, `tattered_tabard.tres` | Заполнить `sprite_front` / `sprite_back` в `.tres` |
+| Проба боевой системы: поле, стрелки взгляда, фигурки (сапоги, рубаха, запасные рисунки предметов) | `fighting_system/trial/trial_board.gd`, предметы в `fighting_system/data/gear/*.tres` (поле `item`) | Экран тестовый: до релиза убрать вместе с кнопкой в меню или дать бойцам спрайты |
 | Подставка под бойцом | `scenes/battle/pawn_looks.gd` (`draw_stand`) | Спрайт или оставить как элемент интерфейса |
 | Валежник и трухлявый пень на арене | `scenes/battle/terrain_object_view.gd` (`_draw_branches`, `_draw_stump`), данные в `data/terrain_objects/fallen_branches.tres`, `rotten_stump.tres` | Заполнить `sprites` в `.tres` |
 | Запасная отрисовка деревьев, валунов, камней, травы и поганок, если у объекта нет спрайтов | `scenes/battle/terrain_object_view.gd` (`_draw_tree`, `_draw_boulder` и др.) | Сейчас все эти объекты уже со спрайтами из пака, код срабатывает только как запасной |

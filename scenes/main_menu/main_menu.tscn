@@ -54,6 +54,11 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Начать / Тест боя"
 
+[node name="FightTrialButton" type="Button" parent="Center/Layout/MainButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Проба боевой системы"
+
 [node name="WorldMapButton" type="Button" parent="Center/Layout/MainButtons"]
 unique_name_in_owner = true
 layout_mode = 2

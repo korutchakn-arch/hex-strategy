@@ -15,6 +15,8 @@ signal match_finished
 const MAIN_MENU_SCENE := "res://scenes/main_menu/main_menu.tscn"
 const WORLD_MAP_SCENE := "res://scenes/world_map/world_map.tscn"
 const BATTLE_SCENE := "res://scenes/battle/battle.tscn"
+## Проба новой боевой системы (fighting_system/), отдельно от обычного боя.
+const FIGHT_TRIAL_SCENE := "res://fighting_system/trial/trial.tscn"
 const SAVE_PATH := "user://savegame.save"
 ## Длина партии в игровых сутках (позже задаётся в лобби).
 const MATCH_DAYS := 7
