@@ -15,5 +15,5 @@ icon = ExtResource("2_icon")
 allowed_biomes = PackedStringArray("swamp", "wasteland", "hills")
 description = "Собирает эссенцию."
 capturable = true
-guards = Array[ExtResource("3_unit")]([ExtResource("g_cultist"), ExtResource("g_crypt_knight"), ExtResource("g_cultist"), ExtResource("g_cultist")])
+guards = Array[ExtResource("3_unit")]([ExtResource("g_cultist"), ExtResource("g_crypt_knight"), ExtResource("g_cultist")])
 income = Dictionary[String, int]({"essence": 5})
