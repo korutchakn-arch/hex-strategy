@@ -39,15 +39,7 @@ func _build_part(part: String) -> bool:
 		push_error("Не удалось прочитать %s" % part)
 		return false
 	sheet.convert(Image.FORMAT_RGBA8)
-	var size := CharacterSheet.FRAME
-	var atlas := Image.create_empty(CharacterSheet.atlas_columns() * size, 8 * size, false, Image.FORMAT_RGBA8)
-	for anim: String in CharacterSheet.ANIM_ORDER:
-		for dir in 8:
-			for k in CharacterSheet.frame_count(anim):
-				var f := CharacterSheet.sheet_frame(anim, dir, k)
-				var src := Rect2i((f % CharacterSheet.SHEET_COLUMNS) * size, (f / CharacterSheet.SHEET_COLUMNS) * size, size, size)
-				var dst := CharacterSheet.region(anim, dir, k).position
-				atlas.blit_rect(sheet, src, Vector2i(dst))
+	var atlas := CharacterSheet.cut_atlas(sheet)
 	var out := part.path_join(CharacterSheet.ATLAS_FILE)
 	atlas.save_png(ProjectSettings.globalize_path(out))
 	print(out)

@@ -37,6 +37,13 @@ enum Trick {
 @export var shield: int = 0
 @export var item: ItemDef
 
+@export_group("Спрайт PVGames")
+## Папка части пака, которая рисуется на бойце, и часть за его спиной.
+@export var sprite_front: String = ""
+@export var sprite_back: String = ""
+## Шлем закрывает волосы.
+@export var hides_hair: bool = false
+
 
 func hits_at(distance: int) -> bool:
 	return distance >= near and distance <= far

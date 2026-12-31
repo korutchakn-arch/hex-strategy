@@ -10,3 +10,4 @@ weight = 5.0
 damage = 14
 heavy = true
 item = ExtResource("2")
+sprite_front = "res://assets/Characters Vol 1/Male_Knight/Knight_Mace"

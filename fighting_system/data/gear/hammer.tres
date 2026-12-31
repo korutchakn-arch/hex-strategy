@@ -9,3 +9,4 @@ weight = 4.0
 damage = 13
 heavy = true
 trick = 2
+sprite_front = "res://assets/Characters Vol 1/Male_Knight/Knight_Mace"

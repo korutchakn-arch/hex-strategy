@@ -7,3 +7,4 @@ script = ExtResource("1")
 id = "leather"
 weight = 6.0
 armor = 8
+sprite_front = "res://assets/Characters Vol 1/Male_Archer/Archer_Top"

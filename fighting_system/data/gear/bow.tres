@@ -13,3 +13,5 @@ good_from = 4
 reach = 6
 far = 9
 ranged = true
+sprite_front = "res://assets/Characters Vol 1/Male_Archer/Archer_Bow"
+sprite_back = "res://assets/Characters Vol 1/Male_Archer/Archer_Back"

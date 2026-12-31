@@ -12,3 +12,4 @@ good_from = 2
 reach = 2
 far = 2
 trick = 4
+sprite_front = "res://assets/Characters Vol 1/Male_Mage/Mage_Staff"

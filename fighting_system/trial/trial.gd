@@ -39,7 +39,8 @@ const DIM := Color(0.66, 0.64, 0.58)
 ## Бойцы, которых правит игрок. Обе стороны выходят с одинаковыми.
 var defs: Array[FighterDef] = []
 ## Кто выходит в бой: [игрок, враг], по флагу на каждого бойца из PRESETS.
-var teams := [[true, true, true, true], [true, true, true, true]]
+## Стрелок сначала отдыхает: проба начинается с боя мечников три на три.
+var teams := [[true, true, true, false], [true, true, true, false]]
 var fight: Fight
 ## Приём, который сработает по щелчку на враге.
 var chosen: int = T.STRIKE

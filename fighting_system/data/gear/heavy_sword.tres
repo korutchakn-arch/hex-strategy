@@ -10,3 +10,4 @@ weight = 2.0
 damage = 9
 heavy = true
 item = ExtResource("2")
+sprite_front = "res://assets/Characters Vol 1/Male_Footman/Footman_Sword"

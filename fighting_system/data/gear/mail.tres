@@ -9,3 +9,4 @@ id = "mail"
 weight = 17.0
 armor = 24
 item = ExtResource("2")
+sprite_front = "res://assets/Characters Vol 1/Male_Footman/Footman_Top"

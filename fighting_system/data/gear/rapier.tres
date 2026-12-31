@@ -8,3 +8,4 @@ id = "rapier"
 weight = 1.2
 damage = 5
 trick = 1
+sprite_front = "res://assets/Characters Vol 1/Male_Footman/Footman_Sword"
