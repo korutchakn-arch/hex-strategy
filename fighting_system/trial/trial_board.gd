@@ -12,7 +12,8 @@ const NOWHERE := Vector2i(999, 999)
 const SQUASH := 0.72
 const SIDE_COLORS := [Color(0.3, 0.52, 0.9), Color(0.82, 0.28, 0.26)]
 ## Чьё тело, борода и волосы у всех бойцов пробы.
-const SWORDSMAN: UnitDef = preload("res://data/units/test_swordsman.tres")
+## Не const: редактор подставляет поля const-ресурса пустыми, и скрипт не разбирается.
+static var swordsman: UnitDef = load("res://data/units/test_swordsman.tres")
 const SPRITE_SCALE := 0.76
 const STEP_TIME := 0.26
 const FRONT_COLOR := Color(0.45, 0.8, 0.45)
@@ -45,7 +46,7 @@ func setup(for_fight: Fight) -> void:
 
 ## Спрайт бойца в его снаряжении. null, если пака нет.
 static func sheet_for(d: FighterDef) -> Texture2D:
-	if not ResourceLoader.exists(SWORDSMAN.sprite_body[0].path_join(CharacterSheet.ATLAS_FILE)):
+	if not ResourceLoader.exists(swordsman.sprite_body[0].path_join(CharacterSheet.ATLAS_FILE)):
 		return null
 	return CharacterSheet.build(parts_for(d))
 
@@ -69,9 +70,9 @@ static func parts_for(d: FighterDef) -> PackedStringArray:
 		elif g != weapon:
 			over.append(g.sprite_front)
 		hair = hair and not g.hides_hair
-	var parts := back + SWORDSMAN.sprite_body + body + SWORDSMAN.sprite_face
-	if hair and SWORDSMAN.sprite_hair != "":
-		parts.append(SWORDSMAN.sprite_hair)
+	var parts := back + swordsman.sprite_body + body + swordsman.sprite_face
+	if hair and swordsman.sprite_hair != "":
+		parts.append(swordsman.sprite_hair)
 	parts.append_array(over)
 	if weapon != null and weapon.sprite_front != "":
 		parts.append(weapon.sprite_front)

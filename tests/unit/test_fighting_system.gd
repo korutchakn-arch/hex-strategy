@@ -613,7 +613,7 @@ func test_every_gear_item_has_a_sprite_part_on_the_trial_board() -> void:
 	for d in ["dodger", "brute", "stalwart", "archer"]:
 		var def: FighterDef = load("res://fighting_system/data/fighters/%s.tres" % d)
 		var parts := FightTrialBoard.parts_for(def)
-		assert_has(parts, FightTrialBoard.SWORDSMAN.sprite_body[0], d + ": тело мечника")
+		assert_has(parts, FightTrialBoard.swordsman.sprite_body[0], d + ": тело мечника")
 		assert_has(parts, FightStats.weapon(def).sprite_front, d + ": оружие в руках")
 		for g in def.gear:
 			if g.damage == 0:
@@ -629,7 +629,7 @@ func test_swapped_weapon_changes_the_sprite() -> void:
 
 
 func test_helm_hides_hair() -> void:
-	var hair := FightTrialBoard.SWORDSMAN.sprite_hair
+	var hair := FightTrialBoard.swordsman.sprite_hair
 	assert_does_not_have(FightTrialBoard.parts_for(load("res://fighting_system/data/fighters/stalwart.tres")), hair)
 	assert_has(FightTrialBoard.parts_for(load("res://fighting_system/data/fighters/brute.tres")), hair)
 
