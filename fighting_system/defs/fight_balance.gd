@@ -62,6 +62,16 @@ extends Resource
 @export var flurry_cost: int = 3
 @export var all_out_cost: int = 2
 @export var all_out_percent: int = 180
+@export var gap_cost: int = 2
+@export var crush_cost: int = 2
+## Прибавка сокрушения по броне и щиту за единицу могучести выше средней.
+@export var break_per_strength: int = 2
+## Сколько урона сокрушения гасит каждая единица брони, в процентах (обычно 100).
+@export var crush_armor_percent: int = 50
+@export var wall_cost: int = 2
+@export var hook_cost: int = 2
+@export var aim_cost: int = 2
+@export var throw_cost: int = 0
 ## Атака на бегу: цена и сколько клеток можно отойти после удара.
 @export var retreat_cost: int = 2
 @export var retreat_steps: int = 2

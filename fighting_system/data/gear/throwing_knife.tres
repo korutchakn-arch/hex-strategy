@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FightGear" format=3]
+
+[ext_resource type="Script" path="res://fighting_system/defs/fight_gear.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "throwing_knife"
+weight = 0.8
+damage = 3
+near = 2
+good_from = 2
+reach = 3
+far = 3
+ranged = true
+throws = 4

@@ -2,11 +2,36 @@ class_name FightMoves
 extends RefCounted
 ## Приёмы хотбара: за ход один, после движения. Названия и подсказки в data/texts.tres.
 
-enum Technique { STRIKE, CHARGE, FEINT, FLURRY, ALL_OUT, TOTAL_DEFENSE, COUNTER, REST, RETREAT }
+enum Technique { STRIKE, CHARGE, FEINT, FLURRY, ALL_OUT, TOTAL_DEFENSE, COUNTER, REST, RETREAT,
+	GAP, CRUSH, WALL, PULL, PUSH, AIM, THROW, SWAP }
 
-## Ключи текстов в FightTexts.
+## Приёмы, для которых нужно особое оружие.
+const TRICKS := {
+	Technique.GAP: FightGear.Trick.GAP,
+	Technique.CRUSH: FightGear.Trick.CRUSH,
+	Technique.WALL: FightGear.Trick.WALL,
+	Technique.PULL: FightGear.Trick.HOOK,
+	Technique.PUSH: FightGear.Trick.HOOK,
+	Technique.AIM: FightGear.Trick.AIM,
+}
+## Приёмы без урона: после них с «Атакой на бегу» не отойти.
+const HARMLESS := [Technique.FEINT, Technique.TOTAL_DEFENSE, Technique.COUNTER, Technique.REST,
+	Technique.WALL, Technique.SWAP]
+## Приёмы, невозможные с луком в руках.
+const MELEE_ONLY := [Technique.CHARGE, Technique.FEINT, Technique.FLURRY, Technique.ALL_OUT,
+	Technique.COUNTER]
+
+## Ключи текстов в FightTexts, в порядке кнопок.
 const TECHNIQUES := {
 	Technique.STRIKE: "technique_strike",
+	Technique.GAP: "technique_gap",
+	Technique.CRUSH: "technique_crush",
+	Technique.WALL: "technique_wall",
+	Technique.PULL: "technique_pull",
+	Technique.PUSH: "technique_push",
+	Technique.AIM: "technique_aim",
+	Technique.THROW: "technique_throw",
+	Technique.SWAP: "technique_swap",
 	Technique.CHARGE: "technique_charge",
 	Technique.FEINT: "technique_feint",
 	Technique.FLURRY: "technique_flurry",
@@ -37,9 +62,27 @@ static func cost(id: int, b: FightBalance) -> int:
 		Technique.FLURRY: return b.flurry_cost
 		Technique.ALL_OUT: return b.all_out_cost
 		Technique.RETREAT: return b.retreat_cost
+		Technique.GAP: return b.gap_cost
+		Technique.CRUSH: return b.crush_cost
+		Technique.WALL: return b.wall_cost
+		Technique.PULL, Technique.PUSH: return b.hook_cost
+		Technique.AIM: return b.aim_cost
+		Technique.THROW: return b.throw_cost
 		_: return 0
 
 
 ## Нужно ли выбирать врага.
 static func needs_target(id: int) -> bool:
-	return id not in [Technique.TOTAL_DEFENSE, Technique.COUNTER, Technique.REST, Technique.RETREAT]
+	return id not in [Technique.TOTAL_DEFENSE, Technique.COUNTER, Technique.REST, Technique.RETREAT,
+		Technique.WALL, Technique.SWAP]
+
+
+## Даёт ли этот приём снаряжение бойца: оружие в руках или пояс.
+static func gear_allows(id: int, d: FighterDef) -> bool:
+	var weapon := FightStats.weapon(d)
+	if TRICKS.has(id):
+		return weapon != null and weapon.trick == TRICKS[id]
+	match id:
+		Technique.THROW: return FightStats.thrown(d) != null
+		Technique.SWAP: return FightStats.spare_weapon(d) != null
+	return not (id in MELEE_ONLY and weapon != null and weapon.ranged)

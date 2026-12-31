@@ -9,3 +9,5 @@ id = "helm"
 weight = 2.5
 armor = 8
 item = ExtResource("2")
+sprite_front = "res://assets/Characters Vol 1/Male_Footman/Footman_Helmet"
+hides_hair = true

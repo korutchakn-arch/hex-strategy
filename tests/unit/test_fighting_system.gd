@@ -4,6 +4,7 @@ extends GutTest
 const T := FightMoves.Technique
 const DODGER := preload("res://fighting_system/data/fighters/dodger.tres")
 const BRUTE := preload("res://fighting_system/data/fighters/brute.tres")
+const ARCHER := preload("res://fighting_system/data/fighters/archer.tres")
 const STALWART := preload("res://fighting_system/data/fighters/stalwart.tres")
 
 var b: FightBalance = FightStats.BALANCE
@@ -70,7 +71,7 @@ func test_each_attribute_gives_its_own_numbers() -> void:
 	var base := _light()
 	var strong := _light({"strength": 14})
 	assert_eq(FightStats.damage(strong), FightStats.damage(base) + 4)
-	assert_eq(FightStats.armor_break(strong), 4)
+	assert_eq(FightStats.armor_break(strong), 4 * b.break_per_strength)
 	var quick := _light({"agility": 14})
 	assert_gt(FightStats.initiative(quick), FightStats.initiative(base))
 	assert_gt(FightStats.defense_charges(quick), FightStats.defense_charges(base))
@@ -253,15 +254,6 @@ func test_armor_goes_first_and_the_rest_wounds() -> void:
 	assert_eq(target.hp, hp - 14)
 
 
-func test_heavy_weapon_breaks_armor_but_not_health() -> void:
-	var armored := _def({}, [_gear({"damage": 5, "weight": 20.0}), _gear({"armor": 26})])
-	var fight := _duel(_def({"strength": 14}), armored)
-	fight.fighters[1].defense_ready = false
-	var hit := _hit(fight)  # удар 24 и ещё 4 по броне
-	assert_eq(hit["armor_damage"], 26)
-	assert_eq(hit["damage"], 2)
-
-
 # --- Приёмы ---
 
 func test_one_technique_per_turn() -> void:
@@ -357,15 +349,219 @@ func test_death_on_own_turn_passes_the_turn() -> void:
 	assert_ne(fight.active().id, 0)
 
 
+# --- Приёмы оружия ---
+
+func _armed(trick: FightGear.Trick, reach := 1, props := {}) -> FighterDef:
+	return _def(props, [_gear({"damage": 20, "heavy": true, "weight": 20.0,
+		"trick": trick, "good_from": reach, "reach": reach, "far": reach})])
+
+
+func _protected(shield := 0) -> FighterDef:
+	return _def({}, [_gear({"damage": 5, "weight": 20.0}), _gear({"armor": 60, "shield": shield})])
+
+
+func test_weapon_techniques_need_their_weapon() -> void:
+	var fight := _duel(_def(), _def())
+	for technique: int in FightMoves.TRICKS:
+		assert_ne(FightingSystem.validate_technique(fight, technique), "")
+	for technique: int in FightMoves.TRICKS:
+		if technique == T.AIM:
+			continue
+		fight = _duel(_armed(FightMoves.TRICKS[technique], 2), _def(), 2)
+		assert_eq(FightingSystem.validate(fight, FightCommand.act(technique, 1)), "")
+
+
+func test_gap_goes_past_armor_unless_defended() -> void:
+	for ready: bool in [true, false]:
+		var fight := _duel(_armed(FightGear.Trick.GAP), _protected(30))
+		var target := fight.fighters[1]
+		target.defense_ready = ready
+		var hp := target.hp
+		_hit(fight, T.GAP)
+		assert_eq(target.hp, hp if ready else hp - 20)
+		assert_eq(target.armor, 60, "доспех цел")
+		assert_eq(target.shield, 30)
+
+
+func test_gap_is_impossible_after_run() -> void:
+	var fight := _duel(_armed(FightGear.Trick.GAP), _def(), 3)
+	_do(fight, FightCommand.move(Vector2i(2, 0)))
+	assert_ne(FightingSystem.validate(fight, FightCommand.act(T.GAP, 1)), "")
+
+
+func test_crush_breaks_shield_then_armor() -> void:
+	var fight := _duel(_armed(FightGear.Trick.CRUSH, 1, {"strength": 12}), _protected(30))
+	var target := fight.fighters[1]
+	var hp := target.hp
+	var hit := _hit(fight, T.CRUSH)  # урон 22, по щиту ещё 4
+	assert_eq(target.shield, 4)
+	assert_eq(hit["armor_damage"], 0)
+	target.defense_ready = false
+	hit = FightingSystem.forecast(fight, fight.fighters[0], target, T.CRUSH)
+	assert_eq(hit["armor_damage"], 48)
+	target.armor = 20
+	hit = FightingSystem.forecast(fight, fight.fighters[0], target, T.CRUSH)
+	assert_eq(hit["armor_damage"], 20)
+	assert_eq(hit["damage"], 12)
+	assert_eq(target.hp, hp)
+
+
+func test_crush_through_nearly_broken_shield_carries_on() -> void:
+	var fight := _duel(_armed(FightGear.Trick.CRUSH), _protected(5))
+	var hit := _hit(fight, T.CRUSH)
+	assert_eq(hit["shield_damage"], 5)
+	assert_eq(hit["force"], 15)
+	assert_eq(fight.fighters[1].shield, 0)
+
+
+func test_polearm_strikes_at_two_and_is_weak_up_close() -> void:
+	for distance: int in [1, 2]:
+		var fight := _duel(_armed(FightGear.Trick.HOOK, 2), _def(), distance)
+		fight.fighters[1].defense_ready = false
+		assert_eq(_hit(fight)["damage"], 20 if distance == 2 else 20 * b.disadvantage_percent / 100)
+
+
+func test_spear_wall_strikes_and_stops_everyone() -> void:
+	var fight := _duel(_armed(FightGear.Trick.WALL, 2), _def(), 4)
+	_add(fight, _def(), 1, Vector2i(4, -1), 3)
+	_do(fight, FightCommand.act(T.WALL))
+	_do(fight, FightCommand.end())
+	for id: int in [1, 2]:
+		assert_eq(fight.active().id, id)
+		var from := fight.active().coord
+		var goal := Vector2i(1, 0) if id == 1 else Vector2i(1, -1)
+		assert_eq(_hits(_do(fight, FightCommand.move(goal))).size(), 1)
+		assert_ne(fight.active().coord, from)
+		assert_eq(Hex.distance(fight.active().coord, Vector2i.ZERO), 2)
+		assert_true(FightingSystem.reachable(fight).is_empty(), "остановлен")
+		_do(fight, FightCommand.end())
+
+
+func test_spear_wall_breaks_charge() -> void:
+	var fight := _duel(_def({"agility": 12}), _armed(FightGear.Trick.WALL, 2), 4)
+	fight.fighters[1].intercept_ready = true
+	fight.fighters[1].wall = true
+	var hits := _hits(_do(fight, FightCommand.act(T.CHARGE, 1)))
+	assert_eq(hits.size(), 1)
+	assert_eq(hits[0]["attacker"], 1)
+	assert_ne(FightingSystem.validate(fight, FightCommand.act(T.STRIKE, 1)), "")
+
+
+func test_hook_pulls_and_pushes_one_hex() -> void:
+	for technique: int in [T.PULL, T.PUSH]:
+		var fight := _duel(_armed(FightGear.Trick.HOOK, 2), _def(), 2)
+		_hit(fight, technique)
+		assert_eq(fight.fighters[1].coord, Vector2i(1 if technique == T.PULL else 3, 0))
+
+
+func test_hook_does_not_move_dodger_or_push_into_busy_cells() -> void:
+	var fight := _duel(_armed(FightGear.Trick.HOOK, 2, {"agility": 20}), DODGER, 2)
+	assert_eq(_hit(fight, T.PULL)["defense"], "dodge")
+	assert_eq(fight.fighters[1].coord, Vector2i(2, 0))
+	fight = _duel(_armed(FightGear.Trick.HOOK, 2), _def(), 2)
+	for cell: Vector2i in [Vector2i(3, 0), Vector2i(3, -1), Vector2i(2, 1)]:
+		fight.blocked[cell] = true
+	_hit(fight, T.PUSH)
+	assert_eq(fight.fighters[1].coord, Vector2i(2, 0))
+
+
+# --- Лук, метательное, смена оружия ---
+
+func _bow(props := {}) -> FighterDef:
+	return _def(props, [_gear({"damage": 20, "weight": 20.0, "trick": FightGear.Trick.AIM, "ranged": true,
+		"near": 2, "good_from": 4, "reach": 6, "far": 9}), _gear({"damage": 7, "heavy": true})])
+
+
+func _thrower(heavy: bool) -> FighterDef:
+	return _def({}, [_gear({"damage": 5, "weight": 20.0}), _gear({"damage": 20, "heavy": heavy,
+		"ranged": true, "near": 2, "good_from": 2, "reach": 3, "far": 3, "throws": 2})])
+
+
+func test_bow_distances() -> void:
+	for distance in range(1, 10):
+		var fight := _duel(_bow(), _def())
+		for cell in Hex.cells_in_radius(12):
+			fight.cells[cell] = true
+		fight.fighters[1].coord = Vector2i(distance, 0)
+		fight.fighters[1].defense_ready = false
+		if distance == 1:
+			assert_true(FightingSystem.targets(fight, T.STRIKE).is_empty(), "вплотную не стреляют")
+		else:
+			assert_eq(_hit(fight)["damage"], 20 if distance in [4, 5, 6] else 10, str(distance))
+
+
+func test_bow_is_silent_while_any_enemy_is_adjacent() -> void:
+	var fight := _duel(_bow(), _def(), 5)
+	_add(fight, _def(), 1, Vector2i(0, 1), 3)
+	assert_true(FightingSystem.targets(fight, T.STRIKE).is_empty())
+
+
+func test_aim_removes_long_range_penalty_and_cannot_be_dodged() -> void:
+	var fight := _duel(_bow({"agility": 20}), DODGER, 6)
+	for cell in Hex.cells_in_radius(12):
+		fight.cells[cell] = true
+	fight.fighters[1].coord = Vector2i(8, 0)
+	var hit := _hit(fight, T.AIM)
+	assert_false(hit["disadvantage"])
+	assert_ne(hit["defense"], "dodge")
+	fight = _duel(_bow(), _def(), 6)
+	_do(fight, FightCommand.move(Vector2i(1, 0)))
+	assert_ne(FightingSystem.validate(fight, FightCommand.act(T.AIM, 1)), "", "только с места")
+
+
+func test_bow_forbids_melee_techniques() -> void:
+	var fight := _duel(_bow(), _def(), 5)
+	for technique: int in FightMoves.MELEE_ONLY:
+		assert_ne(FightingSystem.validate_technique(fight, technique), "")
+
+
+func test_projectile_is_blocked_but_not_parried() -> void:
+	assert_eq(_hit(_duel(_bow(), _def(), 5))["defense"], "")
+	assert_eq(_hit(_duel(_bow(), _protected(30), 5))["defense"], "block")
+
+
+func test_throws_run_out_and_reach_two_or_three() -> void:
+	for distance: int in [1, 4]:
+		assert_true(FightingSystem.targets(_duel(_thrower(false), _def(), distance), T.THROW).is_empty())
+	var fight := _duel(_thrower(false), _def(), 3)
+	fight.fighters[1].hp = 100
+	for i in 2:
+		assert_eq(_hit(fight, T.THROW)["damage"], 20)
+		_do(fight, FightCommand.end())
+		_do(fight, FightCommand.end())
+	assert_ne(FightingSystem.validate(fight, FightCommand.act(T.THROW, 1)), "")
+
+
+func test_only_throwing_axe_splits_shield() -> void:
+	for heavy: bool in [false, true]:
+		var fight := _duel(_thrower(heavy), _protected(30), 2)
+		_hit(fight, T.THROW)
+		assert_eq(fight.fighters[1].shield, 10 if heavy else 30)
+
+
+func test_swap_takes_spare_weapon_and_the_turn() -> void:
+	var original := _bow()
+	var fight := _duel(original, _def())
+	_do(fight, FightCommand.act(T.SWAP))
+	var me := fight.fighters[0]
+	assert_eq(FightStats.damage(me.def), 7)
+	assert_eq(FightStats.weight(me.def), FightStats.weight(original))
+	assert_true(FightStats.weapon(original).ranged, "описание бойца не меняется")
+	assert_ne(FightingSystem.validate(fight, FightCommand.act(T.STRIKE, 1)), "")
+	_do(fight, FightCommand.end())
+	_do(fight, FightCommand.end())
+	assert_eq(FightingSystem.validate(fight, FightCommand.act(T.STRIKE, 1)), "")
+
+
 # --- ИИ и тексты ---
 
 func _auto_fight() -> Fight:
 	var fight := Fight.new()
 	for cell in Hex.cells_in_radius(4):
 		fight.cells[cell] = true
-	var defs: Array[FighterDef] = [DODGER, BRUTE, STALWART]
+	var defs: Array[FighterDef] = [DODGER, BRUTE, STALWART, ARCHER]
 	for side in 2:
-		for i in 3:
+		for i in 4:
 			fight.add(Fighter.new(defs[i], side, Vector2i(-2 if side == 0 else 2, i - 1), side * 3))
 	FightingSystem.start(fight)
 	return fight
@@ -404,10 +600,44 @@ func test_all_texts_are_filled_and_used() -> void:
 	for id: int in FightMoves.TECHNIQUES:
 		assert_ne(FightMoves.title(id), "")
 		assert_false("{" in FightMoves.hint(id, b), "число подставлено")
-	for d: FighterDef in [DODGER, BRUTE, STALWART]:
+	for d: FighterDef in [DODGER, BRUTE, STALWART, ARCHER]:
 		assert_not_null(texts.get("fighter_" + d.id))
 	var files := DirAccess.get_files_at("res://fighting_system/data/gear")
 	assert_gt(files.size(), 0)
 	for file in files:
 		var gear: FightGear = load("res://fighting_system/data/gear/" + file.trim_suffix(".remap"))
 		assert_not_null(texts.get("gear_" + gear.id), gear.id)
+
+
+func test_every_gear_item_has_a_sprite_part_on_the_trial_board() -> void:
+	for d in ["dodger", "brute", "stalwart", "archer"]:
+		var def: FighterDef = load("res://fighting_system/data/fighters/%s.tres" % d)
+		var parts := FightTrialBoard.parts_for(def)
+		assert_has(parts, FightTrialBoard.swordsman.sprite_body[0], d + ": тело мечника")
+		assert_has(parts, FightStats.weapon(def).sprite_front, d + ": оружие в руках")
+		for g in def.gear:
+			if g.damage == 0:
+				assert_has(parts, g.sprite_front, d + ": " + g.id)
+
+
+func test_swapped_weapon_changes_the_sprite() -> void:
+	var def: FighterDef = load("res://fighting_system/data/fighters/archer.tres")
+	var bow := FightStats.weapon(def)
+	var parts := FightTrialBoard.parts_for(FightStats.swapped(def))
+	assert_does_not_have(parts, bow.sprite_front)
+	assert_does_not_have(parts, bow.sprite_back)
+
+
+func test_helm_hides_hair() -> void:
+	var hair := FightTrialBoard.swordsman.sprite_hair
+	assert_does_not_have(FightTrialBoard.parts_for(load("res://fighting_system/data/fighters/stalwart.tres")), hair)
+	assert_has(FightTrialBoard.parts_for(load("res://fighting_system/data/fighters/brute.tres")), hair)
+
+
+func test_atlas_cut_from_a_whole_sheet_takes_the_right_frames() -> void:
+	var sheet := Image.create_empty(3840, 4000, false, Image.FORMAT_RGBA8)
+	var f := CharacterSheet.sheet_frame("attack", CharacterSheet.Dir.E, 4)
+	@warning_ignore("integer_division")
+	sheet.set_pixel((f % 24) * 160 + 5, (f / 24) * 160 + 7, Color.RED)
+	var at := CharacterSheet.region("attack", CharacterSheet.Dir.E, 4).position
+	assert_eq(CharacterSheet.cut_atlas(sheet).get_pixel(int(at.x) + 5, int(at.y) + 7), Color.RED)

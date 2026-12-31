@@ -19,6 +19,7 @@ const FRAME := 160
 const ANCHOR := Vector2(80, 122)
 const SHEET_COLUMNS := 24
 const ATLAS_FILE := "battle_atlas.png"
+const SHEET_FILE := "Sprite_1.png"
 
 ## Направления пака по порядку рядов атласа.
 enum Dir { S, W, E, N, SW, NW, SE, NE }
@@ -118,8 +119,22 @@ static func parts_for(unit: Unit) -> PackedStringArray:
 	return parts
 
 
+## Маленький атлас боя из большого листа пака.
+static func cut_atlas(sheet: Image) -> Image:
+	var atlas := Image.create_empty(atlas_columns() * FRAME, 8 * FRAME, false, Image.FORMAT_RGBA8)
+	for anim: String in ANIM_ORDER:
+		for dir in 8:
+			for k in frame_count(anim):
+				var f := sheet_frame(anim, dir, k)
+				@warning_ignore("integer_division")
+				var src := Rect2i((f % SHEET_COLUMNS) * FRAME, (f / SHEET_COLUMNS) * FRAME, FRAME, FRAME)
+				atlas.blit_rect(sheet, src, Vector2i(region(anim, dir, k).position))
+	return atlas
+
+
 ## Склеивает атласы частей (папки частей пака, снизу вверх) в одну текстуру.
-## Нет атласа у части — она пропускается с предупреждением.
+## Нет атласа у части — он вырезается из большого листа на ходу (дольше),
+## нет и листа — часть пропускается с предупреждением.
 static func build(part_dirs: PackedStringArray) -> Texture2D:
 	var key := "|".join(part_dirs)
 	if _cache.has(key):
@@ -127,6 +142,9 @@ static func build(part_dirs: PackedStringArray) -> Texture2D:
 	var result: Image = null
 	for dir_path in part_dirs:
 		var path := dir_path.path_join(ATLAS_FILE)
+		var whole := not ResourceLoader.exists(path)
+		if whole:
+			path = dir_path.path_join(SHEET_FILE)
 		if not ResourceLoader.exists(path):
 			push_warning("Нет атласа %s: запустите tools/build_character_atlas.gd" % path)
 			continue
@@ -135,6 +153,8 @@ static func build(part_dirs: PackedStringArray) -> Texture2D:
 		if img.is_compressed():
 			img.decompress()
 		img.convert(Image.FORMAT_RGBA8)
+		if whole:
+			img = cut_atlas(img)
 		if result == null:
 			result = img
 		else:

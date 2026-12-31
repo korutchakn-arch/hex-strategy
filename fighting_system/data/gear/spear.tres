@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="FightGear" format=3]
+
+[ext_resource type="Script" path="res://fighting_system/defs/fight_gear.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "spear"
+weight = 2.5
+damage = 10
+heavy = true
+good_from = 2
+reach = 2
+far = 2
+trick = 3
+sprite_front = "res://assets/Characters Vol 1/Male_Mage/Mage_Staff"

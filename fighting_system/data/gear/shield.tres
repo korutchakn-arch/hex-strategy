@@ -9,3 +9,4 @@ id = "shield"
 weight = 5.0
 shield = 30
 item = ExtResource("2")
+sprite_front = "res://assets/Characters Vol 1/Male_Footman/Footman_Shield"

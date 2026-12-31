@@ -21,24 +21,63 @@ static func regen(d: FighterDef) -> int:
 
 # --- Оружие: тяжёлое от могучести, лёгкое от прудкости ---
 
-static func damage(d: FighterDef) -> int:
-	var w := weapon(d)
+static func damage(d: FighterDef, w: FightGear = weapon(d)) -> int:
 	if w == null:
 		return maxi(1, d.strength - BALANCE.attribute_base + 1)
 	return maxi(1, w.damage + (d.strength if w.heavy else d.agility) - BALANCE.attribute_base)
 
 
-## Сколько лишней брони сносит тяжёлое оружие. Здоровью этот урон не вредит.
+## Прибавка сокрушения к урону по броне и щиту от могучести. Здоровью она не вредит.
 static func armor_break(d: FighterDef) -> int:
+	return maxi(0, d.strength - BALANCE.attribute_base) * BALANCE.break_per_strength
+
+
+static func reach(d: FighterDef) -> int:
 	var w := weapon(d)
-	return maxi(0, d.strength - BALANCE.attribute_base) if w != null and w.heavy else 0
+	return w.reach if w != null else 1
 
 
+## Оружие в руках: первое не метательное в снаряжении.
 static func weapon(d: FighterDef) -> FightGear:
 	for g in d.gear:
-		if g.damage > 0:
+		if g.damage > 0 and g.throws == 0:
 			return g
 	return null
+
+
+## Запасное оружие на поясе.
+static func spare_weapon(d: FighterDef) -> FightGear:
+	var held := false
+	for g in d.gear:
+		if g.damage > 0 and g.throws == 0:
+			if held:
+				return g
+			held = true
+	return null
+
+
+static func thrown(d: FighterDef) -> FightGear:
+	for g in d.gear:
+		if g.throws > 0:
+			return g
+	return null
+
+
+## Тот же боец с другим оружием в руках: прежнее уходит на пояс.
+static func swapped(d: FighterDef) -> FighterDef:
+	var changed: FighterDef = d.duplicate()
+	var held := weapon(d)
+	var at := d.gear.find(held)
+	var gear: Array[FightGear] = d.gear.slice(0, at)
+	gear.append_array(d.gear.slice(at + 1))
+	gear.append(held)
+	changed.gear = gear
+	return changed
+
+
+## Чем боец бьёт в этом приёме.
+static func gear_for(d: FighterDef, technique: int) -> FightGear:
+	return thrown(d) if technique == FightMoves.Technique.THROW else weapon(d)
 
 
 # --- Прудкость: инициатива и увороты ---

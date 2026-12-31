@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="FightGear" format=3]
+
+[ext_resource type="Script" path="res://fighting_system/defs/fight_gear.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "hammer"
+weight = 4.0
+damage = 13
+heavy = true
+trick = 2
+sprite_front = "res://assets/Characters Vol 1/Male_Knight/Knight_Mace"

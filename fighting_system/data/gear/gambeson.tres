@@ -9,3 +9,4 @@ id = "gambeson"
 weight = 9.0
 armor = 14
 item = ExtResource("2")
+sprite_front = "res://assets/Characters Vol 1/Male_Knight/Knight_Bodysuit"
