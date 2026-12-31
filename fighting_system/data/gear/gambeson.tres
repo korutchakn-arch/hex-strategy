@@ -5,7 +5,7 @@
 
 [resource]
 script = ExtResource("1")
-display_name = "Стёганка"
+id = "gambeson"
 weight = 9.0
-armor = 2
+armor = 14
 item = ExtResource("2")

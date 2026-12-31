@@ -5,7 +5,7 @@
 
 [resource]
 script = ExtResource("1")
-display_name = "Кольчуга"
+id = "mail"
 weight = 17.0
-armor = 2
+armor = 26
 item = ExtResource("2")

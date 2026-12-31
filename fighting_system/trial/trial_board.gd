@@ -10,13 +10,15 @@ signal cell_turned(cell: Vector2i)
 const NOWHERE := Vector2i(999, 999)
 const SQUASH := 0.72
 const SIDE_COLORS := [Color(0.3, 0.52, 0.9), Color(0.82, 0.28, 0.26)]
-## Спереди, сбоку, со спины.
-const ARC_COLORS := [Color(0.45, 0.8, 0.45), Color(0.95, 0.78, 0.3), Color(0.95, 0.3, 0.25)]
+const FRONT_COLOR := Color(0.45, 0.8, 0.45)
+const BACK_COLOR := Color(0.95, 0.3, 0.25)
 
 var fight: Fight
 var hovered := NOWHERE
 var reachable: Dictionary = {}
 var targets: Dictionary = {}  # id -> true
+## Путь, который пройдёт боец, если щёлкнуть сейчас.
+var route: Array[Vector2i] = []
 ## Что показано сейчас. Отстаёт от fight, пока проигрываются события хода.
 var _shown: Dictionary = {}  # id -> {pos, facing, hp, alpha}
 var _floats: Array[Dictionary] = []
@@ -34,7 +36,7 @@ func sync() -> void:
 	_shown.clear()
 	for f in fight.fighters:
 		_shown[f.id] = {"pos": Vector2(cell_center(f.coord)), "facing": f.facing,
-			"hp": f.hp, "alpha": 1.0 if f.is_alive() else 0.0}
+			"hp": f.hp, "armor": f.armor, "alpha": 1.0 if f.is_alive() else 0.0}
 	queue_redraw()
 
 
@@ -95,7 +97,7 @@ func play(event: Dictionary) -> void:
 			await _play_hit(event)
 		"feint":
 			_turn_to(event["id"], event["target"])
-			_float(event["target"], "обманут −%d" % event["penalty"], Color(0.95, 0.8, 0.4))
+			_float(event["target"], FightTexts.of("feinted"), Color(0.95, 0.8, 0.4))
 			await get_tree().create_timer(0.4).timeout
 		"stamina":
 			_float(event["id"], "+%d выносливости" % event["amount"], Color(0.5, 0.8, 1.0))
@@ -122,14 +124,15 @@ func _play_hit(hit: Dictionary) -> void:
 	tween.tween_callback(func() -> void:
 		var target: Dictionary = _shown[hit["target"]]
 		target["hp"] = maxi(0, int(target["hp"]) - int(hit["damage"]))
+		target["armor"] = int(target["armor"]) - int(hit["armor_damage"])
 		var text := "−%d" % hit["damage"]
+		if hit["armor_damage"] > 0:
+			text = "%s −%d" % [FightTexts.of("armor"), hit["armor_damage"]] \
+				+ (", −%d" % hit["damage"] if hit["damage"] > 0 else "")
 		var color := Color(1.0, 0.45, 0.35)
 		if hit["defense"] == "dodge":
-			text = "уворот"
+			text = FightTexts.of("dodge")
 			color = Color(0.6, 0.95, 0.6)
-		elif hit["damage"] == 0:
-			text = "отбито"
-			color = Color(0.8, 0.85, 0.95)
 		_float(hit["target"], text, color))
 	tween.tween_method(put, home.lerp(there, 0.4), home, 0.15)
 	tween.tween_interval(0.25)
@@ -181,6 +184,13 @@ func _draw() -> void:
 		face.append(face[0])
 		draw_polyline(face, Color(0.784, 0.663, 0.431, 0.18), 1.2, true)
 
+	if not route.is_empty() and fight.active() != null:
+		var points := PackedVector2Array([_shown[fight.active().id]["pos"]])
+		for cell in route:
+			points.append(cell_center(cell))
+			draw_circle(points[-1], 5.0, Color(1.0, 0.85, 0.3, 0.9))
+		draw_polyline(points, Color(1.0, 0.85, 0.3, 0.9), 3.0, true)
+
 	var order: Array = fight.fighters.filter(func(f: Fighter) -> bool: return _shown[f.id]["alpha"] > 0.0)
 	order.sort_custom(func(a: Fighter, b: Fighter) -> bool:
 		return _shown[a.id]["pos"].y < _shown[b.id]["pos"].y)
@@ -200,7 +210,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-## Рёбра клетки цветом показывают, откуда бойца бить выгоднее, стрелка — взгляд.
+## Красное ребро клетки — спина, оттуда удар не отбить. Стрелка — взгляд.
 func _draw_arcs(f: Fighter) -> void:
 	var s: Dictionary = _shown[f.id]
 	var center: Vector2 = s["pos"]
@@ -211,15 +221,14 @@ func _draw_arcs(f: Fighter) -> void:
 		draw_colored_polygon(face, Color(1.0, 0.25, 0.2, 0.35))
 	for edge in 6:
 		# Ребро i смотрит под углом 60° * i вниз, а направления идут вверх.
-		var turn := absi((6 - edge) % 6 - int(s["facing"]))
-		var arc := maxi(0, mini(turn, 6 - turn) - 1)
-		draw_line(face[edge], face[(edge + 1) % 6], Color(ARC_COLORS[arc], s["alpha"]), 3.0, true)
+		var back := absi((6 - edge) % 6 - int(s["facing"])) == 3
+		draw_line(face[edge], face[(edge + 1) % 6], Color(BACK_COLOR if back else FRONT_COLOR, s["alpha"]), 3.0, true)
 	var ahead := Hex.to_pixel(Hex.DIRECTIONS[s["facing"]], 1.0).normalized() * hex_size()
 	var tip := center + Vector2(ahead.x, ahead.y * SQUASH) * 1.02
 	var base := center + Vector2(ahead.x, ahead.y * SQUASH) * 0.76
 	var across := (tip - base).orthogonal().normalized() * hex_size() * 0.16
 	draw_colored_polygon(PackedVector2Array([tip, base + across, base - across]),
-		Color(ARC_COLORS[0].lightened(0.3), s["alpha"]))
+		Color(FRONT_COLOR.lightened(0.3), s["alpha"]))
 
 
 func _draw_fighter(f: Fighter, origin: Vector2) -> void:
@@ -246,3 +255,6 @@ func _draw_fighter(f: Fighter, origin: Vector2) -> void:
 	var ratio := float(s["hp"]) / FightStats.max_hp(f.def)
 	draw_rect(Rect2(-17, -67, 34, 5), Color(0, 0, 0, 0.75))
 	draw_rect(Rect2(-16, -66, 32 * ratio, 3), Color(0.4, 0.85, 0.4))
+	if FightStats.max_armor(f.def) > 0:
+		draw_rect(Rect2(-17, -72, 34, 5), Color(0, 0, 0, 0.75))
+		draw_rect(Rect2(-16, -71, 32.0 * int(s["armor"]) / FightStats.max_armor(f.def), 3), Color(0.72, 0.76, 0.82))

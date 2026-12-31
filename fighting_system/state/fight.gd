@@ -8,9 +8,13 @@ var blocked: Dictionary = {}  # Vector2i -> true: деревья, камни
 var fighters: Array[Fighter] = []
 var queue: Array[int] = []
 var round_number: int = 1
-## Что активный боец уже сделал в этот ход.
-var moved: bool = false
-var struck: bool = false
+## Что активный боец уже сделал в этот ход: пройденные до приёма клетки, потраченные
+## очки хода, сам приём (-1 — ещё нет) и сколько клеток он может отойти после удара.
+var steps: int = 0
+var move_spent: int = 0
+var acted: int = -1
+var retreat_left: int = 0
+var retreated: bool = false
 
 
 func add(fighter: Fighter) -> void:
@@ -35,6 +39,20 @@ func enemies_of(fighter: Fighter) -> Array[Fighter]:
 		if f.is_alive() and f.side != fighter.side:
 			result.append(f)
 	return result
+
+
+## Окружён: врагов вплотную слишком много или шагнуть некуда.
+func surrounded(fighter: Fighter) -> bool:
+	var near := 0
+	for enemy in enemies_of(fighter):
+		if Hex.distance(enemy.coord, fighter.coord) == 1:
+			near += 1
+	if near >= FightStats.BALANCE.surround_count:
+		return true
+	for cell in Hex.neighbors(fighter.coord):
+		if cells.has(cell) and not blocked.has(cell) and at(cell) == null:
+			return false
+	return near > 0
 
 
 ## Клетки, куда нельзя встать бойцу.
@@ -64,6 +82,9 @@ func copy() -> Fight:
 		f.fighters.append(fighter.copy())
 	f.queue = queue.duplicate()
 	f.round_number = round_number
-	f.moved = moved
-	f.struck = struck
+	f.steps = steps
+	f.move_spent = move_spent
+	f.acted = acted
+	f.retreat_left = retreat_left
+	f.retreated = retreated
 	return f

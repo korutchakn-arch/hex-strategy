@@ -6,37 +6,63 @@ extends Resource
 @export_group("Атрибуты")
 ## Среднее значение атрибута: от него считаются прибавки и штрафы.
 @export var attribute_base: int = 10
-## Здоровья за единицу телосложения.
-@export var hp_per_constitution: int = 4
-## Сколько телосложения нужно на одно очко выносливости.
-@export var constitution_per_stamina: int = 2
-## Защита = ловкость минус это число.
-@export var guard_offset: int = 6
+@export var hp_per_constitution: int = 5
+@export var stamina_per_constitution: float = 1.0
+## Выносливость, которая сама возвращается в начале хода, за единицу телосложения.
+@export var regen_per_constitution: float = 0.2
 
-@export_group("Нагрузка")
-## Порог первой ступени = сила * это число (кг). Вторая ступень вдвое, третья втрое.
-@export var load_step_per_strength: float = 1.5
-@export var guard_per_load: int = 1
-@export var attack_per_load: int = 1
-@export var initiative_per_load: int = 2
-@export var base_move: int = 4
+@export_group("Вес и ход")
+## Вся надетая экипировка не тяжелее: боец лёгкий (уворот и скользящий удар).
+@export var light_limit_kg: float = 15.0
+## За каждые столько кг сверх лимита запас выносливости меньше на 1.
+@export var kg_per_stamina: float = 4.0
+## Столько кг сверх лимита прощает каждая единица могучести выше средней.
+@export var kg_forgiven_per_strength: float = 2.0
+@export var light_move: int = 4
+@export var heavy_move: int = 3
+## С такой прудкостью лёгкий боец ходит на клетку дальше.
+@export var fast_agility: int = 14
+## С таким весом тяжёлый боец ходит на клетку меньше.
+@export var slow_weight_kg: float = 30.0
+## Шаг из клетки рядом с врагом стоит на столько очков хода дороже.
+@export var zone_step_cost: int = 1
 
-@export_group("Манёвры")
-@export var all_out_attack_bonus: int = 3
-@export var all_out_defense_bonus: int = 6
-@export var rest_stamina: int = 3
+@export_group("Удар")
+## С разбега в столько клеток удар получает Disadvantage. 1 клетка бесплатна.
+@export var run_steps: int = 2
+## Урон с Disadvantage, в процентах.
+@export var disadvantage_percent: int = 50
+
+@export_group("Активная защита")
+## Сколько ударов за раунд можно отбить блоком или парированием.
+@export var defense_charges: int = 1
+## Сколько зарядов добавляет тотальная защита.
+@export var total_defense_charges: int = 2
+## С какой прудкости открыт уворот и сколько единиц нужно на каждый следующий.
+@export var dodge_agility: int = 12
+@export var agility_per_dodge: int = 2
+## Цена первого, второго, третьего уворота за раунд. Дальше цена как у последнего.
+@export var dodge_costs: Array[int] = [2, 4, 6]
+@export var block_cost: int = 2
+@export var block_absorb: int = 6
+@export var parry_cost: int = 2
+@export var parry_absorb: int = 4
+## Прибавка к блоку и парированию в тотальной защите.
+@export var total_defense_absorb: int = 2
+## Столько врагов вплотную считаются окружением (или если шагнуть некуда).
+@export var surround_count: int = 3
+## Урон скользящего удара, в процентах.
+@export var glance_percent: int = 70
 
 @export_group("Приёмы за выносливость")
-@export var rush_cost: int = 2
-@export var power_cost: int = 2
-@export var power_bonus: int = 5
-@export var flurry_cost: int = 4
-@export var desperate_cost: int = 2
-@export var desperate_bonus: int = 6
-@export var dodge_cost: int = 1
-
-@export_group("Стили")
-## Ловкач уворачивается, только если броня не тяжелее; стойкому нужна броня тяжелее.
-@export var armor_limit_kg: float = 15.0
-## На сколько стойкий ослабляет первый пропущенный удар за раунд.
-@export var stalwart_reduction: int = 3
+@export var charge_cost: int = 2
+## Самый длинный разбег в натиске.
+@export var charge_steps: int = 4
+@export var feint_cost: int = 2
+@export var flurry_cost: int = 3
+@export var all_out_cost: int = 2
+@export var all_out_percent: int = 180
+## Атака на бегу: цена и сколько клеток можно отойти после удара.
+@export var retreat_cost: int = 2
+@export var retreat_steps: int = 2
+@export var rest_stamina: int = 4

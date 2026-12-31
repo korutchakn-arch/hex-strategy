@@ -9,9 +9,8 @@
 
 [resource]
 script = ExtResource("1")
-display_name = "Стойкий"
+id = "stalwart"
 strength = 12
 agility = 9
-constitution = 12
-style = 3
+constitution = 13
 gear = Array[ExtResource("2")]([ExtResource("g0"), ExtResource("g1"), ExtResource("g2"), ExtResource("g3")])

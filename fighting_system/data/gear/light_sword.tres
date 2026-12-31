@@ -5,8 +5,7 @@
 
 [resource]
 script = ExtResource("1")
-display_name = "Лёгкий меч"
+id = "light_sword"
 weight = 1.5
-damage = 5
-finesse = true
+damage = 6
 item = ExtResource("2")
